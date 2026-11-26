@@ -1,0 +1,202 @@
+%%{init: {"theme": "base", "flowchart": {"htmlLabels": true, "curve": "linear"}, "themeVariables": {"background": "#ffffff", "primaryColor": "#ffffff", "lineColor": "#000000", "fontFamily": "Arial"}}}%%
+flowchart TB
+    %% ============================================================
+    %% Urban Exploration & Abandoned Places Archive - ER Diagram (Chen)
+    %% Rectangle = Entity | Diamond = Relationship | Ellipse = Attribute
+    %% Underlined attribute = Primary key
+    %% Thick double line (===) = TOTAL participation
+    %% Single line (---)       = PARTIAL participation
+    %% Edge labels 1 / N / M   = Cardinality
+    %% ============================================================
+
+    %% ---------------- ENTITIES ----------------
+    LOCATION[LOCATION]
+    PLACE[PLACE]
+    USER[USER]
+    ROLE[ROLE]
+    EXPLORATION[EXPLORATION]
+    ASSESSMENT[CONDITION_ASSESSMENT]
+    MEDIA[MEDIA]
+    SOURCE[SOURCE]
+    HISTORY[HISTORICAL_RECORD]
+    HAZARD[HAZARD_REPORT]
+    LEGAL[LEGAL_STATUS]
+    ORG[ORGANIZATION]
+    PROJECT[RESTORATION_PROJECT]
+    ACTIVITY[RESTORATION_ACTIVITY]
+    TAG[TAG]
+
+    %% ---------------- RELATIONSHIPS ----------------
+    R_LOC{LOCATED_IN}
+    R_HEXP{HAS_EXPLORATION}
+    R_LEAD{LEADS}
+    R_PART{PARTICIPATES_IN}
+    R_ROLE{HAS_ROLE}
+    R_HASS{HAS_ASSESSMENT}
+    R_ASS{ASSESSES}
+    R_HMED{HAS_MEDIA}
+    R_UPL{UPLOADS}
+    R_HHIS{HAS_HISTORY}
+    R_SUP{SUPPORTS}
+    R_HHAZ{HAS_HAZARD}
+    R_REP{REPORTS}
+    R_REV{REVIEWS}
+    R_HLEG{HAS_LEGAL_STATUS}
+    R_VER{VERIFIES}
+    R_UND{UNDERGOES}
+    R_MAN{MANAGES}
+    R_CON{CONTAINS}
+    R_TAG{TAGGED_WITH}
+    R_REPR{REPRESENTS}
+
+    %% ---------------- RELATIONSHIP LINKS (cardinality + participation) ----------------
+    PLACE ===|N| R_LOC
+    R_LOC ---|1| LOCATION
+
+    PLACE ---|1| R_HEXP
+    R_HEXP ===|N| EXPLORATION
+
+    USER ---|1| R_LEAD
+    R_LEAD ===|N| EXPLORATION
+
+    USER ---|M| R_PART
+    R_PART ===|N| EXPLORATION
+
+    USER ===|M| R_ROLE
+    R_ROLE ---|N| ROLE
+
+    PLACE ---|1| R_HASS
+    R_HASS ===|N| ASSESSMENT
+    USER ---|1| R_ASS
+    R_ASS ===|N| ASSESSMENT
+
+    PLACE ---|1| R_HMED
+    R_HMED ===|N| MEDIA
+    USER ---|1| R_UPL
+    R_UPL ===|N| MEDIA
+
+    PLACE ---|1| R_HHIS
+    R_HHIS ===|N| HISTORY
+    SOURCE ---|1| R_SUP
+    R_SUP ===|N| HISTORY
+
+    PLACE ---|1| R_HHAZ
+    R_HHAZ ===|N| HAZARD
+    USER ---|1| R_REP
+    R_REP ===|N| HAZARD
+    USER ---|1| R_REV
+    R_REV ---|N| HAZARD
+
+    PLACE ---|1| R_HLEG
+    R_HLEG ===|N| LEGAL
+    SOURCE ---|1| R_VER
+    R_VER ===|N| LEGAL
+
+    PLACE ---|1| R_UND
+    R_UND ===|N| PROJECT
+    ORG ---|1| R_MAN
+    R_MAN ===|N| PROJECT
+
+    PROJECT ---|1| R_CON
+    R_CON ===|N| ACTIVITY
+
+    PLACE ---|M| R_TAG
+    R_TAG ---|N| TAG
+
+    USER ---|N| R_REPR
+    R_REPR ---|1| ORG
+
+    %% ---------------- ATTRIBUTES ----------------
+    LOCATION --- L1(["<u>location_id</u>"])
+    LOCATION --- L2([country])
+    LOCATION --- L3([city])
+    LOCATION --- L4([district])
+
+    PLACE --- P1(["<u>place_id</u>"])
+    PLACE --- P2([name])
+    PLACE --- P3([description])
+    PLACE --- P4([construction_year])
+    PLACE --- P5([abandonment_year])
+    PLACE --- P6([latitude])
+    PLACE --- P7([longitude])
+    PLACE --- P8([is_active])
+
+    USER --- U1(["<u>user_id</u>"])
+    USER --- U2([username])
+    USER --- U3([email])
+    USER --- U4([password_hash])
+    USER --- U5([registration_date])
+
+    ROLE --- RO1(["<u>role_id</u>"])
+    ROLE --- RO2([role_name])
+    ROLE --- RO3([description])
+
+    EXPLORATION --- E1(["<u>exploration_id</u>"])
+    EXPLORATION --- E2([exploration_date])
+    EXPLORATION --- E3([purpose])
+    EXPLORATION --- E4([notes])
+
+    ASSESSMENT --- A1(["<u>assessment_id</u>"])
+    ASSESSMENT --- A2([assessment_date])
+    ASSESSMENT --- A3([structural_condition])
+    ASSESSMENT --- A4([damage_level])
+    ASSESSMENT --- A5([notes])
+
+    MEDIA --- M1(["<u>media_id</u>"])
+    MEDIA --- M2([media_type])
+    MEDIA --- M3([file_url])
+    MEDIA --- M4([capture_date])
+    MEDIA --- M5([caption])
+
+    SOURCE --- S1(["<u>source_id</u>"])
+    SOURCE --- S2([source_type])
+    SOURCE --- S3([title])
+    SOURCE --- S4([publisher])
+    SOURCE --- S5([source_url])
+
+    HISTORY --- H1(["<u>record_id</u>"])
+    HISTORY --- H2([event_title])
+    HISTORY --- H3([event_date])
+    HISTORY --- H4([details])
+
+    HAZARD --- HZ1(["<u>hazard_id</u>"])
+    HAZARD --- HZ2([report_date])
+    HAZARD --- HZ3([hazard_type])
+    HAZARD --- HZ4([severity])
+    HAZARD --- HZ5([description])
+    HAZARD --- HZ6([report_status])
+    HAZARD --- HZ7([reviewed_at])
+
+    LEGAL --- LS1(["<u>legal_status_id</u>"])
+    LEGAL --- LS2([legal_category])
+    LEGAL --- LS3([authority])
+    LEGAL --- LS4([valid_from])
+    LEGAL --- LS5([valid_until])
+
+    ORG --- O1(["<u>organization_id</u>"])
+    ORG --- O2([organization_name])
+    ORG --- O3([organization_type])
+    ORG --- O4([contact_email])
+
+    PROJECT --- PR1(["<u>project_id</u>"])
+    PROJECT --- PR2([project_name])
+    PROJECT --- PR3([start_date])
+    PROJECT --- PR4([end_date])
+    PROJECT --- PR5([project_status])
+
+    ACTIVITY --- AC1(["<u>activity_id</u>"])
+    ACTIVITY --- AC2([activity_date])
+    ACTIVITY --- AC3([activity_type])
+    ACTIVITY --- AC4([description])
+
+    TAG --- T1(["<u>tag_id</u>"])
+    TAG --- T2([tag_name])
+
+    %% ---------------- STYLES ----------------
+    classDef entity fill:#ffffff,stroke:#000000,stroke-width:2px,color:#000000,font-weight:bold;
+    classDef rel fill:#f2f2f2,stroke:#000000,stroke-width:1.5px,color:#000000;
+    classDef attr fill:#ffffff,stroke:#555555,stroke-width:1px,color:#000000;
+
+    class LOCATION,PLACE,USER,ROLE,EXPLORATION,ASSESSMENT,MEDIA,SOURCE,HISTORY,HAZARD,LEGAL,ORG,PROJECT,ACTIVITY,TAG entity;
+    class R_LOC,R_HEXP,R_LEAD,R_PART,R_ROLE,R_HASS,R_ASS,R_HMED,R_UPL,R_HHIS,R_SUP,R_HHAZ,R_REP,R_REV,R_HLEG,R_VER,R_UND,R_MAN,R_CON,R_TAG,R_REPR rel;
+    class L1,L2,L3,L4,P1,P2,P3,P4,P5,P6,P7,P8,U1,U2,U3,U4,U5,RO1,RO2,RO3,E1,E2,E3,E4,A1,A2,A3,A4,A5,M1,M2,M3,M4,M5,S1,S2,S3,S4,S5,H1,H2,H3,H4,HZ1,HZ2,HZ3,HZ4,HZ5,HZ6,HZ7,LS1,LS2,LS3,LS4,LS5,O1,O2,O3,O4,PR1,PR2,PR3,PR4,PR5,AC1,AC2,AC3,AC4,T1,T2 attr;

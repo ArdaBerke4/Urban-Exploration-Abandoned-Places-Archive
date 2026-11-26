@@ -1,0 +1,188 @@
+%%{init: {"theme": "neutral"}}%%
+erDiagram
+    %% ============================================================
+    %% Urban Exploration & Abandoned Places Archive - ER Diagram (Crow's Foot)
+    %% ||  exactly one (mandatory)      |o  zero or one (optional)
+    %% |{  one or many (mandatory)      o{  zero or many (optional)
+    %% M:N relationships are resolved into junction tables
+    %% "users" is used instead of "user" (reserved word in PostgreSQL)
+    %% ============================================================
+
+    LOCATION ||--o{ PLACE : "located in"
+    PLACE ||--o{ EXPLORATION : "has"
+    USERS ||--o{ EXPLORATION : "leads"
+    EXPLORATION ||--|{ EXPLORATION_PARTICIPANT : "includes"
+    USERS ||--o{ EXPLORATION_PARTICIPANT : "participates in"
+    USERS ||--|{ USER_ROLE : "has"
+    ROLE ||--o{ USER_ROLE : "assigned to"
+    PLACE ||--o{ CONDITION_ASSESSMENT : "has"
+    USERS ||--o{ CONDITION_ASSESSMENT : "assesses"
+    PLACE ||--o{ MEDIA : "has"
+    USERS ||--o{ MEDIA : "uploads"
+    PLACE ||--o{ HISTORICAL_RECORD : "has"
+    SOURCE ||--o{ HISTORICAL_RECORD : "supports"
+    PLACE ||--o{ HAZARD_REPORT : "has"
+    USERS ||--o{ HAZARD_REPORT : "reports"
+    USERS |o--o{ HAZARD_REPORT : "reviews"
+    PLACE ||--o{ LEGAL_STATUS : "has"
+    SOURCE ||--o{ LEGAL_STATUS : "verifies"
+    PLACE ||--o{ RESTORATION_PROJECT : "undergoes"
+    ORGANIZATION ||--o{ RESTORATION_PROJECT : "manages"
+    RESTORATION_PROJECT ||--o{ RESTORATION_ACTIVITY : "contains"
+    PLACE ||--o{ PLACE_TAG : "tagged with"
+    TAG ||--o{ PLACE_TAG : "labels"
+    ORGANIZATION |o--o{ USERS : "represented by"
+
+    LOCATION {
+        int location_id PK
+        varchar country
+        varchar city
+        varchar district
+    }
+
+    PLACE {
+        int place_id PK
+        int location_id FK
+        varchar name
+        text description
+        int construction_year
+        int abandonment_year
+        decimal latitude
+        decimal longitude
+        boolean is_active
+    }
+
+    USERS {
+        int user_id PK
+        int organization_id FK "nullable"
+        varchar username UK
+        varchar email UK
+        varchar password_hash
+        timestamp registration_date
+    }
+
+    ROLE {
+        int role_id PK
+        varchar role_name UK
+        text description
+    }
+
+    USER_ROLE {
+        int user_id PK, FK
+        int role_id PK, FK
+    }
+
+    EXPLORATION {
+        int exploration_id PK
+        int place_id FK
+        int leader_id FK
+        date exploration_date
+        varchar purpose
+        text notes
+    }
+
+    EXPLORATION_PARTICIPANT {
+        int exploration_id PK, FK
+        int user_id PK, FK
+    }
+
+    CONDITION_ASSESSMENT {
+        int assessment_id PK
+        int place_id FK
+        int assessed_by FK
+        date assessment_date
+        varchar structural_condition
+        varchar damage_level
+        text notes
+    }
+
+    MEDIA {
+        int media_id PK
+        int place_id FK
+        int uploaded_by FK
+        varchar media_type
+        varchar file_url
+        date capture_date
+        varchar caption
+    }
+
+    SOURCE {
+        int source_id PK
+        varchar source_type
+        varchar title
+        varchar publisher
+        varchar source_url
+    }
+
+    HISTORICAL_RECORD {
+        int record_id PK
+        int place_id FK
+        int source_id FK
+        varchar event_title
+        date event_date
+        text details
+    }
+
+    HAZARD_REPORT {
+        int hazard_id PK
+        int place_id FK
+        int reported_by FK
+        int reviewed_by FK "nullable"
+        date report_date
+        varchar hazard_type
+        varchar severity
+        text description
+        varchar report_status
+        timestamp reviewed_at
+    }
+
+    LEGAL_STATUS {
+        int legal_status_id PK
+        int place_id FK
+        int source_id FK
+        varchar legal_category
+        varchar authority
+        date valid_from
+        date valid_until
+    }
+
+    ORGANIZATION {
+        int organization_id PK
+        varchar organization_name UK
+        varchar organization_type
+        varchar contact_email
+    }
+
+    RESTORATION_PROJECT {
+        int project_id PK
+        int place_id FK
+        int organization_id FK
+        varchar project_name
+        date start_date
+        date end_date
+        varchar project_status
+    }
+
+    RESTORATION_ACTIVITY {
+        int activity_id PK
+        int project_id FK
+        date activity_date
+        varchar activity_type
+        text description
+    }
+
+    TAG {
+        int tag_id PK
+        varchar tag_name UK
+    }
+
+    PLACE_TAG {
+        int place_id PK, FK
+        int tag_id PK, FK
+    }
+
+    QUERY_LOG {
+        bigint log_id PK
+        text sql_query
+        timestamp executed_at
+    }
