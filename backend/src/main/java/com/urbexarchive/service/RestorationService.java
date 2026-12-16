@@ -94,8 +94,7 @@ public class RestorationService {
         String status = request.projectStatus() != null ? request.projectStatus() : "planned";
         validateProjectDatesAndStatus(request.startDate(), request.endDate(), status);
 
-        Integer organizationId = resolveOrganizationForProject(request, actor);
-        enforceOrgOwnership(organizationId, actor);
+        Integer organizationId = resolveAndAuthorizeOrganizationForProject(request, actor);
 
         Integer projectId = repository.insertProject(
                 placeId,
@@ -162,13 +161,14 @@ public class RestorationService {
         return repository.findActivityById(activityId).orElseThrow();
     }
 
-    private Integer resolveOrganizationForProject(
+    private Integer resolveAndAuthorizeOrganizationForProject(
             RestorationDtos.CreateRestorationProjectRequest request,
             UserPrincipal actor
     ) {
         if (request.organizationId() != null) {
             repository.findOrganizationById(request.organizationId())
                     .orElseThrow(() -> ApiException.notFound("Organization not found: " + request.organizationId()));
+            enforceOrgOwnership(request.organizationId(), actor);
             return request.organizationId();
         }
         if (request.organization() != null) {
