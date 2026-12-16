@@ -9,3 +9,9 @@ info/
 Thumbs.db
 .idea/
 .vscode/
+
+# Backend build, secrets, and local uploads
+backend/target/
+backend/.env
+backend/uploads/
+*.log
