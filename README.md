@@ -1,2 +1,103 @@
-# Urban-Exploration-Abandoned-Places-Archive
-Structured archive and map platform for documenting abandoned places, safety hazards, historical records, and restoration efforts.
+# Urban Exploration & Abandoned Places Archive
+
+A three-tier relational database web application designed to systematically document, verify, and preserve abandoned architectural, industrial, and cultural sites before their physical loss. Developed for **CME3401 Database Management Systems** at **Dokuz Eylül University, Department of Computer Engineering**.
+
+---
+
+## Project Overview & Core Functional Pillars
+
+Abandoned factories, hospitals, railway stations, schools, mansions, and military installations form a fragile part of urban and industrial heritage. Currently, information about these sites is scattered across unstructured social media posts and ephemeral forums without source verification, longitudinal condition tracking, hazard warnings, or clear legal classifications. This platform establishes a centralized, verifiable, and searchable relational database archive across six core functional pillars:
+
+1. **Place & Location Cataloging:** Registering abandoned places with `DECIMAL(9,6)` geographic coordinates, construction and abandonment years, normalized administrative locations (`country`, `city`, `district`), reusable classification tags, and non-destructive soft deletion (`is_active`).
+2. **Community Explorations & Media Archive:** Recording field exploration visits with an explicit leader and multiple participating users, alongside photo and video media uploads attributed to their uploaders.
+3. **Source-Backed History & Legal Status Tracking:** Documenting chronological historical records and time-bounded legal classifications (e.g., `protected_heritage`, `private_property`, `scheduled_for_demolition`, `restricted_military`), each strictly linked to verifiable bibliographic or official sources.
+4. **Longitudinal Condition Assessment & Hazard Moderation:** Capturing structural condition assessments over time and enabling users to submit categorized safety hazard reports reviewed by moderators (`open` → `under_review`, `confirmed`, `resolved`, or `rejected`).
+5. **Restoration Project & Organization Management:** Connecting abandoned sites with NGOs, municipalities, and heritage foundations by tracking restoration projects and their constituent field activities.
+6. **Multi-Criteria Search, Geospatial Discovery & Auditing:** Supporting multi-criteria filtering (by location, tag, year range, hazard severity, legal status, and project status), coordinate-based proximity lookup, summary analytics, and full SQL query logging (`query_log`).
+
+---
+
+## Technology Stack & Architecture
+
+The system follows a clean three-tier relational architecture:
+
+| Tier | Technologies |
+|---|---|
+| **Frontend** | React 18, Vite, React Router, Axios, React-Leaflet / OpenStreetMap |
+| **Backend** | Java 21, Spring Boot 3, Spring Web, Spring Security (Stateless JWT + `@PreAuthorize` RBAC), Spring JDBC + HikariCP, Bean Validation, JDBC SQL Query Logger (`datasource-proxy`) |
+| **Database** | PostgreSQL 18 (exclusive relational store — 3NF schema, declarative constraints, PL/pgSQL triggers, analytical views, B-tree & functional indexes) |
+
+---
+
+## Conceptual & Logical Database Design (3NF)
+
+The finalized PostgreSQL 18 schema in [`database/schema.sql`](database/schema.sql) satisfies **Third Normal Form (3NF)** and comprises **19 tables** (15 core domain entities, 3 associative junction tables, and 1 system audit table).
+
+![Crow's Foot ER Diagram](diagrams/er_diagram_crowsfoot_white.png)
+
+### Database Objects Summary
+
+| Category | Count | Objects |
+|---|---:|---|
+| **Reference Tables** | 5 | `location`, `role`, `tag`, `source`, `organization` |
+| **Core Domain Tables** | 2 | `users`, `place` |
+| **Junction Tables (M:N)** | 3 | `user_role`, `place_tag`, `exploration_participant` |
+| **Dependent Tables** | 8 | `exploration`, `condition_assessment`, `media`, `historical_record`, `hazard_report`, `legal_status`, `restoration_project`, `restoration_activity` |
+| **System Audit Table** | 1 | `query_log` (`log_id`, `sql_query`, `executed_at`) |
+| **PL/pgSQL Triggers** | 2 | `trg_exploration_leader_participant` (auto-inserts leader as participant), `trg_exploration_participant_keep_leader` (blocks removal of active leader — C-7) |
+| **Analytical Views** | 3 | `v_place_current_legal_status`, `v_place_open_hazards`, `v_place_summary` |
+| **Performance Indexes** | 27 | Foreign-key B-tree indexes, functional `lower(name)`, `(latitude, longitude)`, `(construction_year, abandonment_year)`, `city`, `report_status`, and `executed_at` |
+
+### Key Design Decisions
+- **Referential & Historical Integrity:** Places with dependent records cannot be physically deleted (`ON DELETE RESTRICT` + soft-delete `place.is_active`), preserving historical condition, hazard, and legal records over time (C-15, C-16).
+- **Database-Level Business Rules:** Cross-column `CHECK` invariants (e.g., `abandonment_year >= construction_year`, moderator review metadata consistency on `hazard_report`, mandatory `end_date` for completed restoration projects) and PL/pgSQL triggers enforce rules directly inside PostgreSQL.
+- **Role-Based Access Control (5 Seeded Roles):** `Explorer`, `Researcher`, `Moderator`, `Administrator`, and `Organization Representative` (affiliated with an `organization` via `users.organization_id` to enforce C-17).
+- **Recursion-Safe SQL Query Auditing:** Every application SQL statement is logged to `query_log` with its execution timestamp while skipping statements targeting `query_log` to prevent infinite recursion.
+
+---
+
+## DDL Verification (PostgreSQL 18)
+
+The complete DDL script (`database/schema.sql`) was executed and verified against **PostgreSQL 18.4**, covering:
+- Full positive transactional workflows across all 19 tables, triggers, views, and seeded roles.
+- **19 negative boundary tests** confirming deterministic rejection of invalid emails, out-of-range coordinates, inverted year/date intervals, missing sources, leader removal from participants, and physical deletion of referenced places.
+
+---
+
+## Repository Structure
+
+```text
+.
+├── database/
+│   └── schema.sql                                   # Complete PostgreSQL 18 DDL (19 tables, triggers, views, indexes, seed roles)
+├── diagrams/
+│   ├── er_diagram_crowsfoot.mmd                     # Mermaid Crow's Foot ER diagram source
+│   ├── er_diagram_chen.mmd                          # Mermaid Chen-notation ER diagram source
+│   ├── er_diagram_crowsfoot_white.png               # Rendered Crow's Foot ER diagram
+│   └── er_diagram_crowsfoot_vertical.png            # Vertical Crow's Foot ER diagram
+├── 2024510008_2024510100_2023510154_CME3401_Phase2.pdf
+├── 2024510008_2024510100_2023510154_CME3401_Phase2.docx
+└── README.md
+```
+
+---
+
+## Quick Start (PostgreSQL Setup)
+
+```sql
+CREATE DATABASE urbex_archive;
+```
+
+```bash
+psql -U postgres -d urbex_archive -f database/schema.sql
+```
+
+---
+
+## Team
+
+- **Arda Berke Aday**
+- **Baran Öztürk**
+- **Kamil Irmak**
+
+*Dokuz Eylül University — Engineering Faculty, Department of Computer Engineering (CME3401, 2026–2027 Fall)*
