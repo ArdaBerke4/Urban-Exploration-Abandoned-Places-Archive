@@ -26,6 +26,7 @@ client.interceptors.response.use((r) => r.data, (e) => {
 const nul = (v) => (v === '' || v === undefined ? null : v);
 const clean = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, nul(v)]));
 const num = (v) => (v === '' || v == null ? null : +v);
+const bool = (v) => (v === '' || v == null ? null : v === true || v === 'true');
 const SEV = [null, 'low', 'medium', 'high', 'critical'];
 const sev = (rank) => SEV[rank] ?? null;
 const csvList = (s) => (s || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -40,6 +41,7 @@ const summary = (p) => ({
   placeId: p.placeId, name: p.name, country: p.country, city: p.city, district: p.district,
   constructionYear: p.constructionYear, abandonmentYear: p.abandonmentYear,
   latitude: +p.latitude, longitude: +p.longitude, approximate: p.coordinatesApproximate,
+  distanceKm: p.distanceKm != null ? +p.distanceKm : null,
   tags: p.tags || [], legalCategory: p.currentLegalCategory, openHazards: p.activeHazardCount,
   maxSeverity: sev(p.maxHazardSeverityRank), explorations: p.explorationCount, media: p.mediaCount,
   activeProjects: p.activeProjectCount,
@@ -48,12 +50,23 @@ const summary = (p) => ({
 // The nearby endpoint ignores the other filters, so they are applied here.
 function matches(p, f) {
   const has = (v, q) => !q || (v || '').toLowerCase().includes(q.toLowerCase());
-  return has(p.name, f.name) && has(p.city, f.city) && (!f.tag || p.tags.includes(f.tag))
+  const openFlag = bool(f.hasOpenHazards);
+  return has(p.name, f.name) && has(p.country, f.country) && has(p.city, f.city) && (!f.tag || p.tags.includes(f.tag))
     && (!f.builtFrom || p.constructionYear >= +f.builtFrom) && (!f.builtTo || p.constructionYear <= +f.builtTo)
     && (!f.abandonedFrom || p.abandonmentYear >= +f.abandonedFrom) && (!f.abandonedTo || p.abandonmentYear <= +f.abandonedTo)
-    && (!f.severity || p.maxSeverity === f.severity) && (!f.legalCategory || p.legalCategory === f.legalCategory)
+    && (!f.severity || p.maxSeverity === f.severity)
+    && (openFlag == null || (openFlag ? p.openHazards > 0 : p.openHazards === 0))
+    && (!f.legalCategory || p.legalCategory === f.legalCategory)
     && (f.projectStatus !== 'active' || p.activeProjects > 0);
 }
+
+const searchParams = (f = {}) => clean({
+  name: f.name, country: f.country, city: f.city, tag: f.tag,
+  minConstructionYear: f.builtFrom, maxConstructionYear: f.builtTo,
+  minAbandonmentYear: f.abandonedFrom, maxAbandonmentYear: f.abandonedTo,
+  hazardSeverity: f.severity, hasOpenHazards: bool(f.hasOpenHazards),
+  legalCategory: f.legalCategory, projectStatus: f.projectStatus,
+});
 
 async function allPlaces(params = {}) {
   const out = [];
@@ -67,12 +80,20 @@ async function allPlaces(params = {}) {
 
 const hazard = (h) => ({ ...h, place: h.placeName, reporter: h.reportedByUsername, reviewer: h.reviewedByUsername });
 const project = (x) => ({ ...x, place: x.placeName, organization: x.organizationName });
-const sourceBody = (d) => ({ sourceType: d.sourceType, title: d.sourceTitle, publisher: nul(d.publisher), sourceUrl: nul(d.sourceUrl) });
+const sourcePayload = (d) => {
+  if (d.sourceId) return { sourceId: +d.sourceId };
+  if (!d.sourceType || !d.sourceTitle) throw new Error('Select an existing source or provide source type and title.');
+  return { source: { sourceType: d.sourceType, title: d.sourceTitle, publisher: nul(d.publisher), sourceUrl: nul(d.sourceUrl) } };
+};
 const count = (list, key) => list.reduce((m, x) => ({ ...m, [x[key] ?? 'none']: (m[x[key] ?? 'none'] || 0) + 1 }), {});
 
 export const http = {
   login: ({ username, password }) => auth('/auth/login', { usernameOrEmail: username, password }),
   register: ({ username, email, password }) => auth('/auth/register', { username, email, password }),
+  async me() {
+    const u = await client.get('/auth/me');
+    return { ...u, roles: [...(u.roles || [])] };
+  },
   logout() {
     const token = localStorage.getItem('urbex-token');
     if (!token) return Promise.resolve();
@@ -84,13 +105,25 @@ export const http = {
       const list = await client.get('/places/nearby', { params: { lat: f.lat, lon: f.lng, radiusKm: f.radiusKm } });
       return list.map(summary).filter((p) => matches(p, f));
     }
-    return allPlaces(clean({
-      name: f.name, city: f.city, tag: f.tag, minConstructionYear: f.builtFrom, maxConstructionYear: f.builtTo,
-      minAbandonmentYear: f.abandonedFrom, maxAbandonmentYear: f.abandonedTo, hazardSeverity: f.severity,
-      legalCategory: f.legalCategory, projectStatus: f.projectStatus,
-    }));
+    return allPlaces(searchParams(f));
+  },
+  async searchPlacesPage(f = {}, page = 0, size = 24) {
+    if (f.lat != null && +f.radiusKm > 0) {
+      const list = await client.get('/places/nearby', { params: { lat: f.lat, lon: f.lng, radiusKm: f.radiusKm } });
+      const filtered = list.map(summary).filter((p) => matches(p, f));
+      const totalElements = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalElements / size));
+      const safePage = Math.min(page, totalPages - 1);
+      return {
+        items: filtered.slice(safePage * size, (safePage + 1) * size),
+        page: safePage, size, totalElements, totalPages,
+      };
+    }
+    const r = await client.get('/places', { params: { ...searchParams(f), page, size } });
+    return { ...r, items: r.items.map(summary) };
   },
   async tags() { return (await client.get('/tags')).map((t) => t.tagName); },
+  async sources() { return client.get('/sources'); },
   async organizations() { return (await client.get('/organizations')).map((o) => ({ ...o, name: o.organizationName })); },
   async users() { return (await client.get('/users')).map((u) => ({ ...u, roles: [...u.roles] })); },
 
@@ -100,19 +133,24 @@ export const http = {
       client.get(`/places/${id}`), at('history'), at('legal-statuses'), at('hazards'), at('assessments'),
       at('media'), at('explorations'), at('restoration-projects'),
     ]);
+    const projectsWithActivities = await Promise.all(projects.map(async (x) => ({
+      ...project(x),
+      activities: x.activities ?? await client.get(`/restoration-projects/${x.projectId}/activities`),
+    })));
     const legalAll = [...(legal.currentStatus ? [legal.currentStatus] : []), ...(legal.history || [])];
     const legalRows = legalAll.filter((l, i) => legalAll.findIndex((x) => x.legalStatusId === l.legalStatusId) === i)
       .sort((a, b) => b.validFrom.localeCompare(a.validFrom));
     return {
       ...summary({ ...p, ...p.location }), description: p.description, isActive: p.isActive,
       tags: (p.tags || []).map((t) => t.tagName),
+      tagObjects: p.tags || [],
       history: history.map((h) => ({ ...h, source: h.source?.title })),
       legal: legalRows.map((l) => ({ ...l, source: l.source?.title })),
       hazards: hazards.map(hazard),
       assessments: assessments.map((a) => ({ ...a, assessor: a.assessedByUsername })),
       media: media.map((m) => ({ ...m, uploader: m.uploadedByUsername })),
       explorations: explorations.map((e) => ({ ...e, leader: e.leaderUsername, participants: (e.participants || []).map((u) => u.username).join(', ') })),
-      projects: projects.map(project),
+      projects: projectsWithActivities,
     };
   },
   createPlace: (d) => client.post('/places', {
@@ -121,12 +159,19 @@ export const http = {
     location: { country: d.country, city: d.city, district: d.district },
     tagNames: csvList(d.tags).map((t) => t.toLowerCase()),
   }),
+  updatePlace: (id, d) => client.put(`/places/${id}`, {
+    name: d.name, description: nul(d.description), constructionYear: num(d.constructionYear), abandonmentYear: num(d.abandonmentYear),
+    latitude: +d.latitude, longitude: +d.longitude,
+    location: { country: d.country, city: d.city, district: d.district },
+  }),
+  attachTags: (id, tags) => client.post(`/places/${id}/tags`, { tagNames: csvList(tags).map((t) => t.toLowerCase()) }),
+  detachTag: (id, tagId) => client.delete(`/places/${id}/tags/${tagId}`),
   deactivatePlace: (id) => client.delete(`/places/${id}`),
 
   addHazard: (id, d) => client.post(`/places/${id}/hazards`, { hazardType: d.hazardType, severity: d.severity, description: d.description }),
-  addHistory: (id, d) => client.post(`/places/${id}/history`, { eventTitle: d.eventTitle, eventDate: nul(d.eventDate), details: nul(d.details), source: sourceBody(d) }),
+  addHistory: (id, d) => client.post(`/places/${id}/history`, { eventTitle: d.eventTitle, eventDate: nul(d.eventDate), details: nul(d.details), ...sourcePayload(d) }),
   addLegal: (id, d) => client.post(`/places/${id}/legal-statuses`, {
-    legalCategory: d.legalCategory, authority: d.authority, validFrom: d.validFrom, validUntil: nul(d.validUntil), source: sourceBody(d),
+    legalCategory: d.legalCategory, authority: d.authority, validFrom: d.validFrom, validUntil: nul(d.validUntil), ...sourcePayload(d),
   }),
   addAssessment: (id, d) => client.post(`/places/${id}/assessments`, {
     assessmentDate: nul(d.assessmentDate), structuralCondition: d.structuralCondition, damageLevel: d.damageLevel, notes: nul(d.notes),
@@ -140,6 +185,7 @@ export const http = {
       return client.post(`/places/${id}/media/upload`, form);
     }
     if (!d.fileUrl) throw new Error('Provide a file URL or choose a file.');
+    if (!d.mediaType) throw new Error('Select a media type (photo or video) when using a URL.');
     return client.post(`/places/${id}/media`, { mediaType: d.mediaType, fileUrl: d.fileUrl, captureDate: nul(d.captureDate), caption: nul(d.caption) });
   },
   addExploration(id, d) {
@@ -163,9 +209,10 @@ export const http = {
       ...project(x), activities: x.activities ?? await client.get(`/restoration-projects/${x.projectId}/activities`),
     })));
   },
-  createProject: (d) => client.post(`/places/${d.placeId}/restoration-projects`, {
+  createProject: (d) => client.post(`/places/${d.placeId}/restoration-projects`, clean({
+    organizationId: num(d.organizationId),
     projectName: d.projectName, startDate: d.startDate, endDate: nul(d.endDate), projectStatus: d.projectStatus,
-  }),
+  })),
   updateProject: (id, d) => client.patch(`/restoration-projects/${id}`, { projectStatus: d.projectStatus, endDate: nul(d.endDate) }),
   addActivity: (id, d) => client.post(`/restoration-projects/${id}/activities`, { activityDate: d.activityDate, activityType: d.activityType, description: nul(d.description) }),
 
@@ -175,6 +222,9 @@ export const http = {
       totals: { places: s.totalActivePlaces, explorations: s.totalExplorations, media: s.totalMediaItems, openHazards: s.totalOpenHazards, activeProjects: s.totalActiveRestorationProjects },
       byCity: Object.fromEntries(s.placesPerCity.map((c) => [c.city, c.placeCount])),
       byLegal: count(places, 'legalCategory'), bySeverity: count(places, 'maxSeverity'),
+      mostExplored: s.mostExploredPlaces || [],
+      openHazardPlaces: (s.placesWithOpenHazards || []).map((x) => ({ ...x, maxSeverity: sev(x.maxSeverityRank) })),
+      activeRestorationPlaces: s.placesWithActiveRestorations || [],
       summary: places,
     };
   },
@@ -188,5 +238,14 @@ export const http = {
   },
   setOrganization: (userId, organizationId) => client.put(`/users/${userId}/organization`, { organizationId: num(organizationId) }),
   createOrganization: (d) => client.post('/organizations', { organizationName: d.organizationName, organizationType: d.organizationType, contactEmail: nul(d.contactEmail) }),
+  updateOrganization: (orgId, d) => client.put(`/organizations/${orgId}`, { organizationName: d.organizationName, organizationType: d.organizationType, contactEmail: nul(d.contactEmail) }),
+  importOverpass: (d) => client.post('/admin/import/overpass', clean({
+    countryCode: d.countryCode?.trim().toUpperCase(), countryName: d.countryName, city: d.city,
+    limit: num(d.limit), dryRun: Boolean(d.dryRun),
+  })),
+  importWikidata: (d) => client.post('/admin/import/wikidata', clean({
+    countryCode: d.countryCode?.trim().toUpperCase(), countryName: d.countryName,
+    limit: num(d.limit), includeMedia: d.includeMedia !== false, dryRun: Boolean(d.dryRun),
+  })),
   async queryLog() { return (await client.get('/admin/query-logs', { params: { size: 100 } })).items; },
 };

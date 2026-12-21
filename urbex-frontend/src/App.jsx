@@ -10,6 +10,9 @@ import Reports from './pages/Reports';
 import Admin from './pages/Admin';
 import Login from './pages/Login';
 
+const PLACE_EDITORS = ['Explorer', 'Researcher', 'Moderator', 'Administrator'];
+const RESTORATION_MANAGERS = ['Organization Representative', 'Administrator'];
+
 export default function App() {
   const { user, signOut, hasRole } = useAuth();
   const guard = (roles, el) => (hasRole(...roles) ? el : <Navigate to="/login" replace />);
@@ -20,9 +23,9 @@ export default function App() {
         <nav>
           <NavLink to="/" end>Discover</NavLink>
           <NavLink to="/reports">Reports</NavLink>
-          {hasRole('Explorer') && <NavLink to="/places/new">Add place</NavLink>}
+          {hasRole(...PLACE_EDITORS) && <NavLink to="/places/new">Add place</NavLink>}
           {hasRole('Moderator', 'Administrator') && <NavLink to="/moderation">Moderation</NavLink>}
-          {hasRole('Organization Representative') && <NavLink to="/restoration">Restoration</NavLink>}
+          {hasRole(...RESTORATION_MANAGERS) && <NavLink to="/restoration">Restoration</NavLink>}
           {hasRole('Administrator') && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <span>
@@ -33,11 +36,11 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/" element={<Discover />} />
-          <Route path="/places/new" element={guard(['Explorer'], <PlaceNew />)} />
+          <Route path="/places/new" element={guard(PLACE_EDITORS, <PlaceNew />)} />
           <Route path="/places/:id" element={<PlaceDetail />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/moderation" element={guard(['Moderator', 'Administrator'], <Moderation />)} />
-          <Route path="/restoration" element={guard(['Organization Representative'], <Restoration />)} />
+          <Route path="/restoration" element={guard(RESTORATION_MANAGERS, <Restoration />)} />
           <Route path="/admin" element={guard(['Administrator'], <Admin />)} />
           <Route path="/login" element={<Login />} />
           <Route path="*" element={<Navigate to="/" replace />} />

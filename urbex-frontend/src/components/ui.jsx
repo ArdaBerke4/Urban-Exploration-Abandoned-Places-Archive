@@ -21,25 +21,36 @@ export function Table({ cols, rows, empty = 'No records yet.' }) {
 }
 
 // fields: { name, label, type?, options?, required?, ...inputProps }
-export function RecordForm({ title, fields, onSubmit, submit = 'Save', initial = {}, position })  {
+export function RecordForm({ title, fields, onSubmit, submit = 'Save', initial = {}, position, resetOnSubmit = true }) {
   const [values, set] = useState(initial);
   const [msg, setMsg] = useState(null);
   const [round, setRound] = useState(0);
   useEffect(() => { if (position) set((v) => ({ ...v, ...position })); }, [position]);
   const send = async (e) => {
     e.preventDefault();
-    try { await onSubmit(values); set(initial); setRound((n) => n + 1); setMsg({ ok: true, text: 'Saved.' }); }
-    catch (err) { setMsg({ ok: false, text: err.message }); }
+    try {
+      await onSubmit(values);
+      if (resetOnSubmit) { set(initial); setRound((n) => n + 1); }
+      setMsg({ ok: true, text: 'Saved.' });
+    } catch (err) { setMsg({ ok: false, text: err.message }); }
   };
   return (
     <form className="card form" onSubmit={send}>
       {title && <h3>{title}</h3>}
       <div className="grid">
         {fields.map(({ name, label: text, options, type = 'text', ...rest }) => {
-          const props = { ...rest, value: values[name] ?? '', onChange: (e) => set({ ...values, [name]: e.target.value }) };
           if (type === 'file') {
             return <label key={name}>{text}<input key={round} type="file" accept={rest.accept} onChange={(e) => set({ ...values, [name]: e.target.files[0] })} /></label>;
           }
+          if (type === 'checkbox') {
+            return (
+              <label key={name} className="check">
+                <input type="checkbox" checked={Boolean(values[name])} onChange={(e) => set({ ...values, [name]: e.target.checked })} {...rest} />
+                <span>{text}</span>
+              </label>
+            );
+          }
+          const props = { ...rest, value: values[name] ?? '', onChange: (e) => set({ ...values, [name]: e.target.value }) };
           return (
             <label key={name} className={type === 'textarea' ? 'wide' : ''}>{text}
               {options ? (

@@ -42,6 +42,21 @@ export default function Reports() {
         <Bars title="Places by highest open hazard" data={s.bySeverity} />
         {s.byProjectStatus && <Bars title="Projects by status" data={s.byProjectStatus} />}
       </div>
+      <h2>Most explored places</h2>
+      <Table rows={s.mostExplored || []} empty="No explorations recorded yet." cols={[
+        ['Place', (r) => <Link to={`/places/${r.placeId}`}>{r.name}</Link>],
+        ['City', (r) => r.city], ['Explorations', (r) => r.explorationCount], ['Media', (r) => r.mediaCount],
+      ]} />
+      <h2>Places with open hazards</h2>
+      <Table rows={s.openHazardPlaces || []} empty="No open hazards." cols={[
+        ['Place', (r) => <Link to={`/places/${r.placeId}`}>{r.placeName}</Link>],
+        ['Open hazards', (r) => r.activeHazardCount], ['Max severity', (r) => <Badge value={r.maxSeverity} />],
+      ]} />
+      <h2>Places with active restorations</h2>
+      <Table rows={s.activeRestorationPlaces || []} empty="No active restoration projects." cols={[
+        ['Place', (r) => <Link to={`/places/${r.placeId}`}>{r.name}</Link>],
+        ['City', (r) => r.city], ['Active projects', (r) => r.activeProjectCount],
+      ]} />
       <div className="row between"><h2>Place summary</h2><button onClick={() => csv(s.summary)}>Download CSV</button></div>
       <Table rows={s.summary} cols={[['Place', (r) => <Link to={`/places/${r.placeId}`}>{r.name}</Link>], ['City', (r) => r.city], ['Legal', (r) => <Badge value={r.legalCategory} />], ['Open hazards', (r) => r.openHazards], ['Max severity', (r) => <Badge value={r.maxSeverity} />], ['Explorations', (r) => r.explorations], ['Media', (r) => r.media]]} />
     </>

@@ -26,7 +26,11 @@ export default function MapView({ places = [], center, radiusKm, onPick, fit = t
       {places.map((p) => (
         <CircleMarker key={p.placeId} center={[p.latitude, p.longitude]} radius={9}
           pathOptions={{ color: '#fff', weight: 2, fillColor: COLORS[p.maxSeverity] || '#2f5d8c', fillOpacity: 1 }}>
-          <Popup><Link to={`/places/${p.placeId}`}>{p.name}</Link><br />{p.city}, {p.district}</Popup>
+          <Popup>
+            <Link to={`/places/${p.placeId}`}>{p.name}</Link><br />
+            {p.city}, {p.district}
+            {p.distanceKm != null && <> · {p.distanceKm.toFixed(1)} km</>}
+          </Popup>
         </CircleMarker>
       ))}
       {center && <CircleMarker center={center} radius={5} pathOptions={{ color: '#111' }} />}
