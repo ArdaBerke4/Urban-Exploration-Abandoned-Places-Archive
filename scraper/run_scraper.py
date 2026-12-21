@@ -58,9 +58,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument(
         "--source",
-        choices=["all", "osm", "wikidata", "wikipedia", "jsonld", "urbex-tr-eu", "mega-archive", "extra-archive"],
+        choices=["all", "osm", "wikidata", "wikipedia", "jsonld", "urbex-tr-eu", "mega-archive", "extra-archive", "balance-continents"],
         default="all",
-        help="Data source(s) to fetch from. Use 'mega-archive' for 1500+ enriched global/TR/EU places.",
+        help="Data source(s) to fetch from. Use 'balance-continents' to add ~2,000+ places across Asia, Africa, South America & Oceania.",
     )
     parser.add_argument(
         "--merge-json",
@@ -158,6 +158,98 @@ def main(argv: Optional[List[str]] = None) -> int:
         existing = load_candidates_from_json(args.merge_json)
         log.info("Loaded %d existing places from %s for incremental merge.", len(existing), args.merge_json)
         collected.extend(existing)
+
+    if args.source == "balance-continents":
+        log.info("Running 'balance-continents' preset (Asia, South America, Africa & Oceania per-country balanced fetch)...")
+        # Each tuple: (continent, iso_code, primary_limit, fallback_historic_limit)
+        continent_plan = [
+            # --- ASIA (~650-750 target) ---
+            ("Asia", "JP", 120, 40),
+            ("Asia", "CN", 120, 60),
+            ("Asia", "IN", 120, 60),
+            ("Asia", "IR", 80, 50),
+            ("Asia", "JO", 60, 40),
+            ("Asia", "KR", 60, 40),
+            ("Asia", "KH", 60, 45),
+            ("Asia", "ID", 60, 45),
+            ("Asia", "TH", 60, 45),
+            ("Asia", "KZ", 50, 35),
+            ("Asia", "UZ", 50, 35),
+            ("Asia", "VN", 50, 35),
+            ("Asia", "SA", 50, 35),
+            ("Asia", "PH", 50, 30),
+            ("Asia", "GE", 50, 30),
+            ("Asia", "AM", 50, 30),
+            ("Asia", "AZ", 50, 30),
+            # --- SOUTH AMERICA & MEXICO (~650-750 target) ---
+            ("South America", "BR", 110, 60),
+            ("South America", "AR", 110, 60),
+            ("South America", "CL", 110, 60),
+            ("South America", "PE", 110, 75),
+            ("South America", "CO", 80, 55),
+            ("South America", "BO", 80, 55),
+            ("South America", "EC", 60, 45),
+            ("South America", "VE", 60, 40),
+            ("South America", "UY", 50, 35),
+            ("South America", "PY", 45, 30),
+            ("Latin America", "MX", 110, 65),
+            # --- AFRICA (~650-750 target) ---
+            ("Africa", "EG", 100, 60),
+            ("Africa", "MA", 90, 60),
+            ("Africa", "TN", 90, 60),
+            ("Africa", "DZ", 90, 60),
+            ("Africa", "ZA", 90, 55),
+            ("Africa", "NA", 65, 35),
+            ("Africa", "LY", 65, 45),
+            ("Africa", "SD", 65, 45),
+            ("Africa", "ET", 65, 45),
+            ("Africa", "KE", 55, 40),
+            ("Africa", "TZ", 55, 40),
+            ("Africa", "ZW", 55, 40),
+            ("Africa", "GH", 45, 30),
+            ("Africa", "ML", 45, 30),
+            ("Africa", "NG", 45, 30),
+            # --- OCEANIA (~550-650 target) ---
+            ("Oceania", "AU", 420, 80),
+            ("Oceania", "NZ", 170, 60),
+            ("Oceania", "PG", 45, 35),
+            ("Oceania", "FJ", 35, 30),
+        ]
+
+        for continent, iso, primary_lim, fallback_lim in continent_plan:
+            got_primary = 0
+            # Fast single-type queries (ghost towns + ruins) avoid Blazegraph multi-type VALUES slowdowns
+            for fast_cat, cap in (("ghost_towns", max(30, primary_lim // 2)), ("ruins", max(40, primary_lim // 2))):
+                try:
+                    batch = fetch_wikidata_places(
+                        country_code=iso,
+                        category=fast_cat,
+                        limit=cap,
+                        timeout=12,
+                    )
+                    got_primary += len(batch)
+                    collected.extend(batch)
+                except Exception:
+                    pass
+                time.sleep(0.25)
+            log.info("  [%s / %s] ghost+ruins -> %d", continent, iso, got_primary)
+
+            # Top up to continent target using verified historic ruins (Q839954 — single-type, ~1s)
+            target_total = max(fallback_lim, primary_lim // 2)
+            if got_primary < target_total:
+                need = target_total - got_primary
+                try:
+                    fb_batch = fetch_wikidata_places(
+                        country_code=iso,
+                        category="historic_ruins",
+                        limit=need,
+                        timeout=15,
+                    )
+                    collected.extend(fb_batch)
+                    log.info("  [%s / %s] historic ruins top-up -> +%d", continent, iso, len(fb_batch))
+                except Exception as exc:
+                    log.warning("  [%s / %s] top-up failed: %s", continent, iso, exc)
+                time.sleep(0.25)
 
     if args.source == "extra-archive":
         log.info("Running 'extra-archive' preset (fast global ruins, ghost towns, modern abandoned buildings)...")

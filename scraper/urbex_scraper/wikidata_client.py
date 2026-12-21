@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 import re
+import time
 from typing import Dict, List, Optional, Tuple
 import requests
 
@@ -18,53 +19,52 @@ ISO_YEAR_RE = re.compile(r"^\+?(\d{4})")
 ISO_DATE_RE = re.compile(r"^\+?(\d{4}-\d{2}-\d{2})")
 
 COUNTRY_NAMES = {
-    "TR": "Turkey",
-    "CY": "Cyprus",
-    "DE": "Germany",
-    "FR": "France",
-    "IT": "Italy",
-    "ES": "Spain",
-    "GB": "United Kingdom",
-    "US": "United States",
-    "CA": "Canada",
-    "AU": "Australia",
-    "GR": "Greece",
-    "BG": "Bulgaria",
-    "PL": "Poland",
-    "UA": "Ukraine",
-    "HR": "Croatia",
-    "AT": "Austria",
-    "BE": "Belgium",
-    "CZ": "Czech Republic",
-    "RU": "Russia",
-    "JP": "Japan",
-    "RO": "Romania",
+    "TR": "Turkey", "CY": "Cyprus", "DE": "Germany", "FR": "France",
+    "IT": "Italy", "ES": "Spain", "GB": "United Kingdom", "US": "United States",
+    "CA": "Canada", "MX": "Mexico", "AU": "Australia", "NZ": "New Zealand",
+    "PG": "Papua New Guinea", "FJ": "Fiji", "GR": "Greece", "BG": "Bulgaria",
+    "PL": "Poland", "UA": "Ukraine", "HR": "Croatia", "AT": "Austria",
+    "BE": "Belgium", "CZ": "Czech Republic", "RU": "Russia", "RO": "Romania",
     "PT": "Portugal",
+    # Asia
+    "JP": "Japan", "CN": "China", "IN": "India", "IR": "Iran", "JO": "Jordan",
+    "KR": "South Korea", "KH": "Cambodia", "ID": "Indonesia", "TH": "Thailand",
+    "KZ": "Kazakhstan", "UZ": "Uzbekistan", "VN": "Vietnam", "SA": "Saudi Arabia",
+    "PH": "Philippines", "GE": "Georgia", "AM": "Armenia", "AZ": "Azerbaijan",
+    # South America
+    "BR": "Brazil", "AR": "Argentina", "CL": "Chile", "PE": "Peru",
+    "CO": "Colombia", "BO": "Bolivia", "EC": "Ecuador", "VE": "Venezuela",
+    "UY": "Uruguay", "PY": "Paraguay",
+    # Africa
+    "EG": "Egypt", "MA": "Morocco", "TN": "Tunisia", "DZ": "Algeria",
+    "ZA": "South Africa", "NA": "Namibia", "LY": "Libya", "SD": "Sudan",
+    "ET": "Ethiopia", "KE": "Kenya", "TZ": "Tanzania", "ZW": "Zimbabwe",
+    "GH": "Ghana", "ML": "Mali", "NG": "Nigeria",
 }
 
 COUNTRY_QIDS = {
-    "TR": "wd:Q43",
-    "CY": "wd:Q229",
-    "DE": "wd:Q183",
-    "FR": "wd:Q142",
-    "IT": "wd:Q38",
-    "ES": "wd:Q29",
-    "GB": "wd:Q145",
-    "US": "wd:Q30",
-    "CA": "wd:Q16",
-    "AU": "wd:Q408",
-    "GR": "wd:Q41",
-    "BG": "wd:Q219",
-    "HR": "wd:Q224",
-    "AT": "wd:Q40",
-    "BE": "wd:Q31",
-    "CZ": "wd:Q213",
-    "RU": "wd:Q159",
-    "JP": "wd:Q17",
-    "PL": "wd:Q36",
-    "UA": "wd:Q212",
-    "RO": "wd:Q218",
+    "TR": "wd:Q43", "CY": "wd:Q229", "DE": "wd:Q183", "FR": "wd:Q142",
+    "IT": "wd:Q38", "ES": "wd:Q29", "GB": "wd:Q145", "US": "wd:Q30",
+    "CA": "wd:Q16", "MX": "wd:Q96", "AU": "wd:Q408", "NZ": "wd:Q664",
+    "PG": "wd:Q691", "FJ": "wd:Q712", "GR": "wd:Q41", "BG": "wd:Q219",
+    "HR": "wd:Q224", "AT": "wd:Q40", "BE": "wd:Q31", "CZ": "wd:Q213",
+    "RU": "wd:Q159", "PL": "wd:Q36", "UA": "wd:Q212", "RO": "wd:Q218",
     "PT": "wd:Q45",
+    # Asia
+    "JP": "wd:Q17", "CN": "wd:Q148", "IN": "wd:Q668", "IR": "wd:Q794",
+    "JO": "wd:Q810", "KR": "wd:Q884", "KH": "wd:Q424", "ID": "wd:Q252",
+    "TH": "wd:Q869", "KZ": "wd:Q232", "UZ": "wd:Q265", "VN": "wd:Q881",
+    "SA": "wd:Q851", "PH": "wd:Q928", "GE": "wd:Q230", "AM": "wd:Q399",
+    "AZ": "wd:Q227",
+    # South America
+    "BR": "wd:Q155", "AR": "wd:Q414", "CL": "wd:Q298", "PE": "wd:Q419",
+    "CO": "wd:Q739", "BO": "wd:Q750", "EC": "wd:Q736", "VE": "wd:Q717",
+    "UY": "wd:Q77", "PY": "wd:Q733",
+    # Africa
+    "EG": "wd:Q79", "MA": "wd:Q1028", "TN": "wd:Q948", "DZ": "wd:Q262",
+    "ZA": "wd:Q258", "NA": "wd:Q1030", "LY": "wd:Q1016", "SD": "wd:Q1049",
+    "ET": "wd:Q115", "KE": "wd:Q114", "TZ": "wd:Q924", "ZW": "wd:Q954",
+    "GH": "wd:Q117", "ML": "wd:Q912", "NG": "wd:Q1033",
 }
 
 CATEGORY_QIDS = {
@@ -75,6 +75,7 @@ CATEGORY_QIDS = {
     "abandoned_mines": ("wd:Q10565257",),
     "castle_ruins": ("wd:Q1513511",),
     "ruins": ("wd:Q109607",),
+    "historic_ruins": ("wd:Q839954",),
 }
 
 
@@ -86,7 +87,13 @@ def build_wikidata_sparql(
     offset: int = 0,
 ) -> str:
     raw_limit = min(max(1, limit) + max(20, int(limit * 0.2)), 1200)
-    type_qids = " ".join(CATEGORY_QIDS.get(category, CATEGORY_QIDS["all"]))
+    type_tuple = CATEGORY_QIDS.get(category, CATEGORY_QIDS["all"])
+    if len(type_tuple) == 1:
+        single_type = type_tuple[0]
+        type_clause = f"      BIND({single_type} AS ?type)\n      ?item wdt:P31 {single_type} .\n"
+    else:
+        type_qids = " ".join(type_tuple)
+        type_clause = f"      VALUES ?type {{ {type_qids} }}\n      ?item wdt:P31 ?type .\n"
 
     codes: List[str] = []
     if country_codes:
@@ -126,9 +133,8 @@ def build_wikidata_sparql(
         "?typeLabel ?heritageLabel ?styleLabel WHERE {\n"
         "  {\n"
         "    SELECT DISTINCT ?item ?type ?coord ?country WHERE {\n"
-        f"      VALUES ?type {{ {type_qids} }}\n"
+        f"{type_clause}"
         f"{country_clause}"
-        "      ?item wdt:P31 ?type .\n"
         "      ?item wdt:P625 ?coord .\n"
         "    }\n"
         f"    LIMIT {raw_limit}\n"
@@ -270,6 +276,8 @@ def parse_wikidata_payload(
         country = _binding(row, "countryLabel") or default_country or "Unknown"
         if country.lower() in ("türkiye", "republic of turkey"):
             country = "Turkey"
+        elif country.lower() == "people's republic of china":
+            country = "China"
         if re.fullmatch(r"Q\d+", country):
             country = default_country or "Unknown"
 
@@ -391,19 +399,35 @@ def fetch_wikidata_places(
         country_name
         or (COUNTRY_NAMES.get(country_code.upper(), country_code) if country_code else "Unknown")
     )
-    resp = requests.get(
-        wikidata_url,
-        params={"format": "json", "query": sparql},
-        headers={
-            "User-Agent": user_agent,
-            "Accept": "application/sparql-results+json",
-        },
-        timeout=timeout,
-    )
-    resp.raise_for_status()
-    return parse_wikidata_payload(
-        resp.json(),
-        default_country=resolved_country,
-        limit=limit,
-        category=category,
-    )
+    last_exc: Optional[Exception] = None
+    for attempt in range(2):
+        try:
+            resp = requests.get(
+                wikidata_url,
+                params={"format": "json", "query": sparql},
+                headers={
+                    "User-Agent": user_agent,
+                    "Accept": "application/sparql-results+json",
+                },
+                timeout=timeout,
+            )
+            if resp.status_code in (429, 502, 503, 504) and attempt == 0:
+                time.sleep(3.5)
+                continue
+            resp.raise_for_status()
+            return parse_wikidata_payload(
+                resp.json(),
+                default_country=resolved_country,
+                limit=limit,
+                category=category,
+            )
+        except requests.Timeout:
+            raise
+        except requests.RequestException as exc:
+            last_exc = exc
+            if attempt == 0:
+                time.sleep(2.5)
+                continue
+            raise
+    assert last_exc is not None
+    raise last_exc

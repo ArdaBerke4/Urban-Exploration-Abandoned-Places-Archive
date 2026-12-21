@@ -186,7 +186,7 @@ class ScraperTests(unittest.TestCase):
         self.assertNotIn('historic"="ruins', modern_q)
 
         ghost_q = build_wikidata_sparql(country_codes=["TR", "IT"], category="ghost_towns", limit=20)
-        self.assertIn("VALUES ?type { wd:Q74047 }", ghost_q)
+        self.assertIn("?item wdt:P31 wd:Q74047", ghost_q)
         self.assertIn("VALUES ?country { wd:Q43 wd:Q38 }", ghost_q)
 
         spec = WikipediaPlaceSpec(

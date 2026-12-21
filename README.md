@@ -76,9 +76,9 @@ The complete DDL script (`database/schema.sql`) was executed and verified agains
 ├── database/
 │   ├── schema.sql                                   # Complete PostgreSQL 18 DDL (19 tables, triggers, views, indexes, seed roles)
 │   ├── seed_data.sql                                # Base demo users, roles, organizations & sample records
-│   └── imported_seed.sql                            # Idempotent bulk seed SQL with 1,974 real enriched places (OSM, Wikidata, Wikipedia/Wikimedia)
+│   └── imported_seed.sql                            # Idempotent bulk seed SQL with 3,528 real enriched places across 6 continents (OSM, Wikidata, Wikipedia)
 ├── scraper/                                         # Modular Python open-data & robots.txt-compliant JSON-LD scraper
-│   ├── run_scraper.py                               # CLI runner (--source mega-archive / extra-archive / urbex-tr-eu / osm / wikidata / jsonld)
+│   ├── run_scraper.py                               # CLI runner (--source balance-continents / mega-archive / urbex-tr-eu / osm / wikidata / jsonld)
 │   ├── urbex_scraper/                               # Overpass, Wikidata, Wikipedia, JSON-LD & PostgreSQL SQL exporter modules
 │   ├── tests/                                       # Unit test suite
 │   └── README.md                                    # Scraper usage & options
@@ -124,7 +124,7 @@ psql -U postgres -d urbex_archive -f database/imported_seed.sql
 
 ### Seed Dataset Overview (All UI Tabs Pre-Populated)
 
-The auto-seeded dataset (`R__seed_archive_data.sql` / `database/imported_seed.sql`) populates **1,974+ real abandoned & ruined places** sourced from Wikidata, Wikipedia/Wikimedia Commons, and OpenStreetMap (including 250+ locations across Turkey alongside Europe and global sites) with **100% coverage** across every detail tab:
+The auto-seeded dataset (`R__seed_archive_data.sql` / `database/imported_seed.sql`) populates **3,528+ real abandoned & ruined places** across **60+ countries and all 6 inhabited continents** (Europe & Turkey, North America, Asia, Africa, South America, and Oceania) sourced from Wikidata, Wikipedia/Wikimedia Commons, and OpenStreetMap with **100% coverage** across every detail tab:
 
 | UI Tab | Database Table(s) | Coverage | Highlights |
 |---|---|---:|---|
@@ -134,7 +134,7 @@ The auto-seeded dataset (`R__seed_archive_data.sql` / `database/imported_seed.sq
 | **Condition** | `condition_assessment` | **100%** | Baseline structural assessments (`ruined`/`poor`/`fair`) plus 2-year longitudinal history on ~1/3 of sites (C-16) |
 | **Explorations** | `exploration` + `exploration_participant` | **100%** | Field visit logs with auto-enrolled leaders (`C-7` trigger) and team participants |
 | **Restoration** | `restoration_project` + `restoration_activity` | **100%** | Active, planned, and completed (`C-12`) conservation projects with survey/repair activities across 6 organizations |
-| **Media** | `media` | **~65% (1,298+)** | Real Wikimedia Commons / Wikipedia photographs (no placeholder or broken URLs) |
+| **Media** | `media` | **~68% (2,421+)** | Real Wikimedia Commons / Wikipedia photographs (no placeholder or broken URLs) |
 
 ### 3. Open Data Import (Admin API & Python Scraper)
 - **Spring Boot Admin Endpoints (`ROLE_ADMINISTRATOR`):**
