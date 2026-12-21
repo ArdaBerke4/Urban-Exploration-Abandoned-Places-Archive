@@ -51,6 +51,11 @@ app:
     auth-requests-per-minute: ${AUTH_RATE_LIMIT_PER_MIN:20}
   query-logging:
     enabled: ${QUERY_LOGGING_ENABLED:true}
+  importer:
+    overpass-url: ${IMPORTER_OVERPASS_URL:https://overpass-api.de/api/interpreter}
+    wikidata-url: ${IMPORTER_WIKIDATA_URL:https://query.wikidata.org/sparql}
+    user-agent: ${IMPORTER_USER_AGENT:UrbexArchiveBackend/0.1 (CME3401 Academic Project)}
+    timeout-seconds: ${IMPORTER_TIMEOUT_SECONDS:30}
 
 logging:
   level:

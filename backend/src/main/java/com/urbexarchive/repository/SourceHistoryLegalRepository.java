@@ -58,6 +58,28 @@ public class SourceHistoryLegalRepository {
         return jdbc.queryForObject(sql, params, Integer.class);
     }
 
+    public Integer findOrCreateSource(String sourceType, String title, String publisher, String sourceUrl) {
+        if (sourceUrl != null && !sourceUrl.isBlank()) {
+            List<Integer> byUrl = jdbc.query(
+                    "SELECT source_id FROM source WHERE source_url = :sourceUrl LIMIT 1",
+                    Map.of("sourceUrl", sourceUrl.trim()),
+                    (rs, rowNum) -> rs.getInt("source_id")
+            );
+            if (!byUrl.isEmpty()) {
+                return byUrl.get(0);
+            }
+        }
+        List<Integer> byTitle = jdbc.query(
+                "SELECT source_id FROM source WHERE lower(title) = lower(:title) LIMIT 1",
+                Map.of("title", title.trim()),
+                (rs, rowNum) -> rs.getInt("source_id")
+        );
+        if (!byTitle.isEmpty()) {
+            return byTitle.get(0);
+        }
+        return insertSource(sourceType, title, publisher, sourceUrl != null ? sourceUrl.trim() : null);
+    }
+
     public int updateSource(Integer sourceId, String sourceType, String title, String publisher, String sourceUrl) {
         String sql = """
                 UPDATE source

@@ -1,0 +1,4 @@
+# Add one public place page URL per line for the robots.txt-compliant JSON-LD scraper.
+# Lines starting with '#' are ignored.
+# Example:
+# https://example.org/places/old-flour-mill
