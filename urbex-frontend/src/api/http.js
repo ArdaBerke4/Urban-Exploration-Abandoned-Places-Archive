@@ -69,13 +69,12 @@ const searchParams = (f = {}) => clean({
 });
 
 async function allPlaces(params = {}) {
-  const out = [];
-  for (let page = 0; page < 50; page++) {
-    const r = await client.get('/places', { params: { ...params, page, size: 100 } });
-    out.push(...r.items.map(summary));
-    if (page + 1 >= r.totalPages) break;
-  }
-  return out;
+  const first = await client.get('/places', { params: { ...params, page: 0, size: 100 } });
+  const totalPages = Math.min(first.totalPages || 1, 50);
+  if (totalPages <= 1) return first.items.map(summary);
+  const pages = Array.from({ length: totalPages - 1 }, (_, i) => i + 1);
+  const rest = await Promise.all(pages.map((page) => client.get('/places', { params: { ...params, page, size: 100 } })));
+  return [first, ...rest].flatMap((r) => r.items.map(summary));
 }
 
 const hazard = (h) => ({ ...h, place: h.placeName, reporter: h.reportedByUsername, reviewer: h.reviewedByUsername });
@@ -220,6 +219,7 @@ export const http = {
     const [s, places] = await Promise.all([client.get('/reports/summary'), allPlaces()]);
     return {
       totals: { places: s.totalActivePlaces, explorations: s.totalExplorations, media: s.totalMediaItems, openHazards: s.totalOpenHazards, activeProjects: s.totalActiveRestorationProjects },
+      byCountry: count(places, 'country'),
       byCity: Object.fromEntries(s.placesPerCity.map((c) => [c.city, c.placeCount])),
       byLegal: count(places, 'legalCategory'), bySeverity: count(places, 'maxSeverity'),
       mostExplored: s.mostExploredPlaces || [],

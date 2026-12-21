@@ -10,7 +10,7 @@ function Events({ onPick }) {
 }
 function Fit({ places }) {
   const map = useMap();
-  const key = places.map((p) => p.placeId).join();
+  const key = `${places.length}:${places[0]?.placeId ?? ''}:${places[places.length - 1]?.placeId ?? ''}`;
   useEffect(() => {
     if (places.length) map.fitBounds(places.map((p) => [p.latitude, p.longitude]), { padding: [30, 30], maxZoom: 12 });
   }, [key]);
@@ -18,17 +18,18 @@ function Fit({ places }) {
 }
 
 export default function MapView({ places = [], center, radiusKm, onPick, fit = true }) {
+  const dense = places.length > 200;
   return (
-    <MapContainer center={[38.6, 27.8]} zoom={7} className="map">
+    <MapContainer center={[38.6, 27.8]} zoom={4} preferCanvas className="map">
       <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Events onPick={onPick} />
       {fit && <Fit places={places} />}
       {places.map((p) => (
-        <CircleMarker key={p.placeId} center={[p.latitude, p.longitude]} radius={9}
-          pathOptions={{ color: '#fff', weight: 2, fillColor: COLORS[p.maxSeverity] || '#2f5d8c', fillOpacity: 1 }}>
+        <CircleMarker key={p.placeId} center={[p.latitude, p.longitude]} radius={dense ? 6 : 9}
+          pathOptions={{ color: '#fff', weight: dense ? 1 : 2, fillColor: COLORS[p.maxSeverity] || '#2f5d8c', fillOpacity: 0.92 }}>
           <Popup>
             <Link to={`/places/${p.placeId}`}>{p.name}</Link><br />
-            {p.city}, {p.district}
+            {p.city}, {p.district}{p.country ? `, ${p.country}` : ''}
             {p.distanceKm != null && <> · {p.distanceKm.toFixed(1)} km</>}
           </Popup>
         </CircleMarker>

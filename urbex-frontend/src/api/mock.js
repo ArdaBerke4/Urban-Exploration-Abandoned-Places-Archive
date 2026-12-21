@@ -190,6 +190,7 @@ export const mock = {
     const count = (list, key) => list.reduce((m, x) => ({ ...m, [x[key] ?? 'none']: (m[x[key] ?? 'none'] || 0) + 1 }), {});
     return {
       totals: { places: places.length, explorations: db.explorations.length, media: db.media.length, openHazards: places.reduce((n, p) => n + p.openHazards, 0), activeProjects: db.projects.filter((p) => p.projectStatus === 'active').length },
+      byCountry: count(places, 'country'),
       byCity: count(places, 'city'), byLegal: count(places, 'legalCategory'),
       bySeverity: count(places, 'maxSeverity'), byProjectStatus: count(db.projects, 'projectStatus'),
       mostExplored: [...places].sort((a, b) => b.explorations - a.explorations).slice(0, 5)

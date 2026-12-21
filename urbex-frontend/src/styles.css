@@ -36,8 +36,19 @@ th { background: #ebe8e0; }
 .badge.critical { background: #c0262d; color: #fff; } .badge.high { background: #f3c4a2; } .badge.medium { background: #f6e3a1; } .badge.low { background: #cde8d4; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
 .tiles strong { display: block; font-size: 30px; }
-.bar { display: grid; grid-template-columns: 140px 1fr 24px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.bar { display: grid; grid-template-columns: 150px 1fr 36px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.bar-label { display: inline-flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar i { background: #eeebe4; height: 10px; border-radius: 5px; } .bar b { display: block; height: 10px; border-radius: 5px; background: #2f5d8c; }
+.flag { display: inline-block; vertical-align: middle; border-radius: 2px; border: 1px solid #ddd9cf; flex-shrink: 0; }
+.flag-fallback { font-size: 15px; line-height: 1; }
+.country-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.country-btn { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid #d2cdc2; border-radius: 8px; background: #fff; color: #20242a; cursor: pointer; font-size: 14px; }
+.country-btn:hover { border-color: #2f5d8c; background: #f7f9fc; }
+.country-btn.on { background: #2f5d8c; color: #fff; border-color: #2f5d8c; }
+.country-count { background: #ebe8e0; color: #20242a; border-radius: 10px; padding: 1px 7px; font-size: 12px; font-weight: 600; }
+.country-btn.on .country-count { background: rgba(255,255,255,0.22); color: #fff; }
+.country-heading { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+button.secondary { background: #e4e0d6; color: #20242a; }
 .narrow { max-width: 420px; margin: 0 auto; }
 .muted { color: #6d7178; font-size: 14px; } .error { color: #a62b2b; } .ok { color: #2d7a48; }
 .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 14px 0; }
