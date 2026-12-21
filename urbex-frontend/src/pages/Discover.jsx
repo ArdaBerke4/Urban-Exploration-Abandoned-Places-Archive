@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api';
+import { LEGAL_CATEGORIES, PROJECT_STATUS, SEVERITY, label } from '../constants';
+import { Badge, useLoad } from '../components/ui';
+import MapView from '../components/MapView';
+
+const PAGE_SIZE = 24;
+
+export default function Discover() {
+  const [f, setF] = useState({ radiusKm: '' });
+  const [debounced, setDebounced] = useState(f);
+  const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => { setDebounced(f); setPage(0); }, 300);
+    return () => clearTimeout(t);
+  }, [f]);
+
+  const tags = useLoad(() => api.tags(), []);
+  const { data: result, error } = useLoad(() => api.searchPlacesPage(debounced, page, PAGE_SIZE), [debounced, page]);
+  const places = result?.items;
+  const totalPages = result?.totalPages ?? 1;
+  const totalElements = result?.totalElements ?? 0;
+
+  const bind = (k) => ({ value: f[k] ?? '', onChange: (e) => setF({ ...f, [k]: e.target.value }) });
+  const select = (k, text, options) => (
+    <label>{text}<select {...bind(k)}><option value="">Any</option>{options.map((o) => {
+      const [v, t] = Array.isArray(o) ? o : [o, label(o)];
+      return <option key={v} value={v}>{t}</option>;
+    })}</select></label>
+  );
+  const input = (k, text, type = 'text') => <label>{text}<input type={type} {...bind(k)} /></label>;
+  const center = f.lat != null ? [f.lat, f.lng] : null;
+
+  return (
+    <div className="discover">
+      <aside className="card filters">
+        <h3>Search filters</h3>
+        {input('name', 'Name')}
+        {input('country', 'Country')}
+        {input('city', 'City')}
+        {select('tag', 'Tag', tags.data || [])}
+        <div className="pair">{input('builtFrom', 'Built from', 'number')}{input('builtTo', 'Built to', 'number')}</div>
+        <div className="pair">{input('abandonedFrom', 'Abandoned from', 'number')}{input('abandonedTo', 'Abandoned to', 'number')}</div>
+        {select('severity', 'Open hazard severity', SEVERITY)}
+        {select('hasOpenHazards', 'Has open hazards', [['true', 'Yes'], ['false', 'No']])}
+        {select('legalCategory', 'Current legal status', LEGAL_CATEGORIES)}
+        {select('projectStatus', 'Restoration status', PROJECT_STATUS)}
+        {input('radiusKm', 'Radius (km)', 'number')}
+        <p className="muted">{center ? `Centre: ${f.lat.toFixed(3)}, ${f.lng.toFixed(3)}` : 'Click the map to set the search centre.'}</p>
+        <button type="button" onClick={() => setF({ radiusKm: '' })}>Clear filters</button>
+      </aside>
+      <section>
+        <MapView places={places || []} center={center} radiusKm={+f.radiusKm} fit={!center}
+          onPick={(p) => setF({ ...f, lat: p.lat, lng: p.lng, radiusKm: f.radiusKm || '25' })} />
+        {error && <p className="error">{error}</p>}
+        <p>{result ? `${totalElements} place(s) found` : 'Loading…'}</p>
+        <div className="cards">
+          {places?.map((p) => (
+            <Link key={p.placeId} to={`/places/${p.placeId}`} className="card">
+              <h3>{p.name}</h3>
+              <p className="muted">
+                {p.city}, {p.district}{p.country ? `, ${p.country}` : ''} · {p.constructionYear ?? '?'}–{p.abandonmentYear ?? '?'}
+                {p.distanceKm != null && <> · {p.distanceKm.toFixed(1)} km</>}
+              </p>
+              <p>{p.tags.map((t) => <span key={t} className="badge">{label(t)}</span>)}</p>
+              <p>Hazard: <Badge value={p.maxSeverity} /> · Legal: <Badge value={p.legalCategory} /></p>
+            </Link>
+          ))}
+        </div>
+        {totalPages > 1 && (
+          <div className="pager">
+            <button type="button" disabled={page <= 0} onClick={() => setPage((n) => n - 1)}>Previous</button>
+            <span className="muted">Page {page + 1} of {totalPages}</span>
+            <button type="button" disabled={page + 1 >= totalPages} onClick={() => setPage((n) => n + 1)}>Next</button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
