@@ -21,7 +21,7 @@ button.danger { background: #a62b2b; } button.link { background: none; color: #2
 button.chip-x { background: none; color: #555; padding: 0 0 0 5px; font-weight: 700; line-height: 1; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; margin-bottom: 8px; }
 .wide { grid-column: 1 / -1; }
-.map { height: 380px; width: 100%; border-radius: 8px; z-index: 0; margin-bottom: 12px; }
+.map { height: 380px; width: 100%; border-radius: 8px; z-index: 0; margin-bottom: 12px; background: #aad3df; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .row.between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .row .map { height: 260px; }

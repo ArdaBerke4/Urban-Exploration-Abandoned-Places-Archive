@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { MapContainer, TileLayer, CircleMarker, Circle, Popup, useMap, useMapEvents } from 'react-leaflet';
 
 const COLORS = { low: '#3f8f5f', medium: '#c99a14', high: '#d9661f', critical: '#c0262d' };
+const WORLD_BOUNDS = [[-85, -180], [85, 180]];
 
 function Events({ onPick }) {
   useMapEvents({ click: (e) => onPick?.(e.latlng) });
@@ -12,7 +13,12 @@ function Fit({ places }) {
   const map = useMap();
   const key = `${places.length}:${places[0]?.placeId ?? ''}:${places[places.length - 1]?.placeId ?? ''}`;
   useEffect(() => {
-    if (places.length) map.fitBounds(places.map((p) => [p.latitude, p.longitude]), { padding: [30, 30], maxZoom: 12 });
+    if (!places.length) return;
+    if (places.length === 1) {
+      map.setView([places[0].latitude, places[0].longitude], 11);
+    } else {
+      map.fitBounds(places.map((p) => [p.latitude, p.longitude]), { padding: [24, 24], maxZoom: 12 });
+    }
   }, [key]);
   return null;
 }
@@ -20,8 +26,12 @@ function Fit({ places }) {
 export default function MapView({ places = [], center, radiusKm, onPick, fit = true }) {
   const dense = places.length > 200;
   return (
-    <MapContainer center={[38.6, 27.8]} zoom={4} preferCanvas className="map">
-      <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+    <MapContainer center={[30, 15]} zoom={2} minZoom={2} maxZoom={18}
+      maxBounds={WORLD_BOUNDS} maxBoundsViscosity={1.0} worldCopyJump={false}
+      preferCanvas className="map">
+      <TileLayer noWrap bounds={WORLD_BOUNDS}
+        attribution="&copy; OpenStreetMap contributors"
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Events onPick={onPick} />
       {fit && <Fit places={places} />}
       {places.map((p) => (
