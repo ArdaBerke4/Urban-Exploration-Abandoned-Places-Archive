@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { LEGAL_CATEGORIES, PROJECT_STATUS, SEVERITY, label } from '../constants';
@@ -11,6 +11,8 @@ export default function Discover() {
   const [f, setF] = useState({ radiusKm: '' });
   const [debounced, setDebounced] = useState(f);
   const [page, setPage] = useState(0);
+  const [covers, setCovers] = useState({});
+  const [broken, setBroken] = useState({});
 
   useEffect(() => {
     const t = setTimeout(() => { setDebounced(f); setPage(0); }, 300);
@@ -19,10 +21,30 @@ export default function Discover() {
 
   const tags = useLoad(() => api.tags(), []);
   const { data: allPlaces, error } = useLoad(() => api.searchPlaces(debounced), [debounced]);
-  const totalElements = allPlaces?.length ?? 0;
+
+  // Prioritize places that have photos first while keeping relative order within each group.
+  const sortedPlaces = useMemo(() => (
+    allPlaces ? [...allPlaces].sort((a, b) => (b.media > 0 ? 1 : 0) - (a.media > 0 ? 1 : 0)) : null
+  ), [allPlaces]);
+
+  const totalElements = sortedPlaces?.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalElements / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
-  const places = allPlaces ? allPlaces.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE) : null;
+  const places = useMemo(
+    () => (sortedPlaces ? sortedPlaces.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE) : null),
+    [sortedPlaces, safePage]
+  );
+
+  const visiblePhotoIdsKey = (places || []).filter((p) => p.media > 0).map((p) => p.placeId).join(',');
+  useEffect(() => {
+    if (!visiblePhotoIdsKey) return;
+    let active = true;
+    const ids = visiblePhotoIdsKey.split(',').map(Number);
+    api.placeCovers?.(ids).then((map) => {
+      if (active && map) setCovers((prev) => ({ ...prev, ...map }));
+    });
+    return () => { active = false; };
+  }, [visiblePhotoIdsKey]);
 
   const bind = (k) => ({ value: f[k] ?? '', onChange: (e) => setF({ ...f, [k]: e.target.value }) });
   const select = (k, text, options) => (
@@ -58,17 +80,27 @@ export default function Discover() {
         {error && <p className="error">{error}</p>}
         <p>{allPlaces ? `${totalElements} place(s) found` : 'Loading…'}</p>
         <div className="cards">
-          {places?.map((p) => (
-            <Link key={p.placeId} to={`/places/${p.placeId}`} className="card">
-              <h3>{p.name}</h3>
-              <p className="muted">
-                {p.city}, {p.district}{p.country ? `, ${p.country}` : ''} · {p.constructionYear ?? '?'}–{p.abandonmentYear ?? '?'}
-                {p.distanceKm != null && <> · {p.distanceKm.toFixed(1)} km</>}
-              </p>
-              <p>{p.tags.map((t) => <span key={t} className="badge">{label(t)}</span>)}</p>
-              <p>Hazard: <Badge value={p.maxSeverity} /> · Legal: <Badge value={p.legalCategory} /></p>
-            </Link>
-          ))}
+          {places?.map((p) => {
+            const photo = covers[p.placeId];
+            const showPhoto = Boolean(photo && !broken[p.placeId]);
+            return (
+              <Link key={p.placeId} to={`/places/${p.placeId}`} className="card place-card">
+                {showPhoto && (
+                  <div className="card-photo-wrap">
+                    <img className="card-photo" src={photo} alt={p.name} loading="lazy"
+                      onError={() => setBroken((prev) => ({ ...prev, [p.placeId]: true }))} />
+                  </div>
+                )}
+                <h3>{p.name}</h3>
+                <p className="muted">
+                  {p.city}, {p.district}{p.country ? `, ${p.country}` : ''} · {p.constructionYear ?? '?'}–{p.abandonmentYear ?? '?'}
+                  {p.distanceKm != null && <> · {p.distanceKm.toFixed(1)} km</>}
+                </p>
+                <p>{p.tags.map((t) => <span key={t} className="badge">{label(t)}</span>)}</p>
+                <p>Hazard: <Badge value={p.maxSeverity} /> · Legal: <Badge value={p.legalCategory} /></p>
+              </Link>
+            );
+          })}
         </div>
         {totalPages > 1 && (
           <div className="pager">
