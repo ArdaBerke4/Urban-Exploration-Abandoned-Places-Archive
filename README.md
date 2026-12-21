@@ -68,8 +68,20 @@ The complete DDL script (`database/schema.sql`) was executed and verified agains
 
 ```text
 .
+├── backend/                                         # Java 21 + Spring Boot 3 REST API (JWT, RBAC, Flyway, Open Data Importer)
+│   ├── src/main/java/com/urbexarchive/              # Controllers, services, repositories, security, Overpass/Wikidata clients
+│   ├── src/main/resources/db/migration/             # Flyway migrations (V1 schema, V2 Haversine proximity function)
+│   ├── .env.example                                 # Environment variable template (DB, JWT, CORS)
+│   └── README.md                                    # Backend setup, security highlights & admin importer docs
 ├── database/
-│   └── schema.sql                                   # Complete PostgreSQL 18 DDL (19 tables, triggers, views, indexes, seed roles)
+│   ├── schema.sql                                   # Complete PostgreSQL 18 DDL (19 tables, triggers, views, indexes, seed roles)
+│   ├── seed_data.sql                                # Base demo users, roles, organizations & sample records
+│   └── imported_seed.sql                            # Idempotent seed SQL with 111 real places (OSM, Wikidata, Wikipedia/Wikimedia)
+├── scraper/                                         # Modular Python open-data & robots.txt-compliant JSON-LD scraper
+│   ├── run_scraper.py                               # CLI runner (--source urbex-tr-eu / osm / wikidata / wikipedia / jsonld)
+│   ├── urbex_scraper/                               # Overpass, Wikidata, Wikipedia, JSON-LD & PostgreSQL SQL exporter modules
+│   ├── tests/                                       # Unit test suite
+│   └── README.md                                    # Scraper usage & options
 ├── diagrams/
 │   ├── er_diagram_crowsfoot.mmd                     # Mermaid Crow's Foot ER diagram source
 │   ├── er_diagram_chen.mmd                          # Mermaid Chen-notation ER diagram source
@@ -82,7 +94,9 @@ The complete DDL script (`database/schema.sql`) was executed and verified agains
 
 ---
 
-## Quick Start (PostgreSQL Setup)
+## Quick Start (PostgreSQL, Backend & Seed Data)
+
+### 1. Create the PostgreSQL 18 Database & Load Seed Data (114 Places)
 
 ```sql
 CREATE DATABASE urbex_archive;
@@ -90,7 +104,32 @@ CREATE DATABASE urbex_archive;
 
 ```bash
 psql -U postgres -d urbex_archive -f database/schema.sql
+psql -U postgres -d urbex_archive -f database/seed_data.sql
+psql -U postgres -d urbex_archive -f database/imported_seed.sql
 ```
+
+*(Demo accounts created by `seed_data.sql`: `admin_demo`, `moderator_demo`, `researcher_demo`, `explorer_demo`, `orgrep_demo` — password: `UrbexDemo123!`.)*
+
+### 2. Configure & Run the Spring Boot Backend
+
+1. Copy `backend/.env.example` to `backend/.env` and set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` (at least 32 characters).
+2. Start the API server (Flyway automatically applies `V2__proximity_function.sql`):
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run   # Windows PowerShell: .\mvnw.cmd spring-boot:run
+   ```
+3. Verify the API at `http://localhost:8080/api/places` and `http://localhost:8080/api/reports/summary`.
+
+### 3. Open Data Import (Admin API & Python Scraper)
+- **Spring Boot Admin Endpoints (`ROLE_ADMINISTRATOR`):**
+  - `POST /api/admin/import/overpass` — import places from the OpenStreetMap Overpass API (`countryCode`/`city` or bounding box, with `dryRun` preview).
+  - `POST /api/admin/import/wikidata` — import places, dates, Wikipedia sources, and Wikimedia Commons photos via Wikidata SPARQL.
+- **Python Seed Generator (`scraper/`):**
+  ```bash
+  pip install -r scraper/requirements.txt
+  python scraper/run_scraper.py --source urbex-tr-eu
+  ```
+  See [`scraper/README.md`](scraper/README.md) and [`backend/README.md`](backend/README.md) for full details.
 
 ---
 
