@@ -84,6 +84,12 @@ export const mock = {
     return { items: all.slice(safePage * size, (safePage + 1) * size), page: safePage, size, totalElements, totalPages };
   },
   async tags() { return [...new Set(db.places.flatMap((p) => p.tags))].sort(); },
+  async placeCovers(placeIds = []) {
+    return Object.fromEntries(placeIds.map((id) => {
+      const m = db.media.find((x) => x.placeId === +id && x.mediaType === 'photo' && (/^https?:/i.test(x.fileUrl) || x.fileUrl?.startsWith('/api/')));
+      return [id, m?.fileUrl || null];
+    }));
+  },
   async sources() { return db.sources; },
   async users() { return db.users; },
   async organizations() { return db.organizations.map((o) => ({ organizationType: 'ngo', contactEmail: '', ...o, organizationName: o.organizationName || o.name, name: o.name || o.organizationName })); },
