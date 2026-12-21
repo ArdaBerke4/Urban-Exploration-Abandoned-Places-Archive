@@ -15,3 +15,9 @@ backend/target/
 backend/.env
 backend/uploads/
 *.log
+
+# Python scraper caches & preview output
+__pycache__/
+*.py[cod]
+.venv/
+scraper/preview.json

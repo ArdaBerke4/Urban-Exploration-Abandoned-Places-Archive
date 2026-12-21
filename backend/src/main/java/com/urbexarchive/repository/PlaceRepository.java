@@ -67,6 +67,23 @@ public class PlaceRepository {
         return count != null && count > 0;
     }
 
+    public Optional<Integer> findExistingPlaceId(String name, BigDecimal latitude, BigDecimal longitude) {
+        String sql = """
+                SELECT place_id
+                  FROM place
+                 WHERE lower(name) = lower(:name)
+                   AND ABS(latitude - :latitude) <= 0.01
+                   AND ABS(longitude - :longitude) <= 0.01
+                 LIMIT 1
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("name", name.trim())
+                .addValue("latitude", latitude)
+                .addValue("longitude", longitude);
+        List<Integer> ids = jdbc.query(sql, params, (rs, rowNum) -> rs.getInt("place_id"));
+        return ids.stream().findFirst();
+    }
+
     public Integer insertPlace(
             Integer locationId,
             String name,

@@ -29,3 +29,8 @@ Java 21 + Spring Boot 3 REST API implementing the Phase 2 relational schema (`Po
 - **Rate Limiting** on `/api/auth/login` and `/api/auth/register`.
 - **Media Upload Hardening**: URL scheme/SSRF validation + multipart magic-byte verification (JPEG, PNG, WebP, MP4, WebM), size limits, and UUID filenames.
 - **Coordinate Privacy**: Approximate coordinates returned to unauthenticated guests for `protected_heritage` and `restricted_military` places; exact coordinates for authenticated users.
+
+## Open Data Importer (Admin Only)
+Administrators (`ROLE_ADMINISTRATOR`) can import real abandoned/ruined place records directly into PostgreSQL (`location`, `place`, `tag`, `place_tag`, `source`, `historical_record`, and optional Wikimedia `media`) without duplicating existing places:
+- `POST /api/admin/import/overpass` — fetches places from the OpenStreetMap Overpass API by `countryCode` + optional `city` (or bounding box `minLat`/`minLon`/`maxLat`/`maxLon`), `limit` (1–200), and `dryRun` (`true` previews without inserting).
+- `POST /api/admin/import/wikidata` — fetches places from the Wikidata SPARQL API by optional `countryCode`, `limit` (1–200), `includeMedia` (`true` imports Wikimedia Commons photo URLs), and `dryRun`.
