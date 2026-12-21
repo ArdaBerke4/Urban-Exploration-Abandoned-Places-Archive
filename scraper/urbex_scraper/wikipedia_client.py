@@ -209,6 +209,7 @@ def parse_wikipedia_summary(payload: dict, spec: WikipediaPlaceSpec) -> Optional
         payload.get("thumbnail") or {}
     ).get("source")
 
+    is_ruin = "ruins" in spec.tags
     return PlaceCandidate(
         external_id=f"wikipedia:{spec.lang}:{spec.title}",
         name=title,
@@ -229,6 +230,9 @@ def parse_wikipedia_summary(payload: dict, spec: WikipediaPlaceSpec) -> Optional
         historical_event_details=f"Verified coordinates, summary, and media imported from {spec.lang}.wikipedia.org.",
         image_url=img_url,
         image_caption=f"{title} (Wikipedia / Wikimedia Commons)" if img_url else None,
+        structural_condition="ruined" if is_ruin else "poor",
+        damage_level="high" if is_ruin else "medium",
+        condition_notes=f"Baseline assessment for iconic abandoned site '{title}'.",
     ).normalized()
 
 
@@ -275,6 +279,9 @@ def fetch_iconic_wikipedia_places(
                 source_url=src_url,
                 historical_event_title=f"Archive entry: {name}",
                 historical_event_details=spec.extra_note or f"Documented abandoned settlement in {spec.city}, {spec.country}.",
+                structural_condition="poor",
+                damage_level="medium",
+                condition_notes=f"Baseline assessment for documented abandoned settlement '{name}'.",
             ).normalized()
 
         if candidate is not None:

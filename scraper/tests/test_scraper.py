@@ -8,6 +8,7 @@ from urbex_scraper.overpass_client import build_overpass_query, parse_overpass_p
 from urbex_scraper.sql_exporter import deduplicate_candidates, generate_seed_sql
 from urbex_scraper.wikidata_client import build_wikidata_sparql, parse_wikidata_payload
 from urbex_scraper.wikipedia_client import WikipediaPlaceSpec, parse_wikipedia_summary
+from urbex_scraper.wikipedia_enricher import extract_wiki_lang_title
 
 
 class ScraperTests(unittest.TestCase):
@@ -59,8 +60,8 @@ class ScraperTests(unittest.TestCase):
         self.assertIn("?item wdt:P17 wd:Q43", sparql_tr)
         self.assertIn("wd:Q106765618", sparql_tr)
 
-        sparql_pt = build_wikidata_sparql(country_code="PT", limit=15)
-        self.assertIn('?country wdt:P297 "PT"', sparql_pt)
+        sparql_is = build_wikidata_sparql(country_code="IS", limit=15)
+        self.assertIn('?country wdt:P297 "IS"', sparql_is)
 
         payload = {
             "results": {
@@ -168,8 +169,16 @@ class ScraperTests(unittest.TestCase):
         self.assertIn("O''Connor''s Old Mill", sql)
         self.assertIn("ON CONFLICT (country, city, district) DO NOTHING;", sql)
         self.assertIn("ON CONFLICT (tag_name) DO NOTHING;", sql)
+        self.assertIn("CREATE TEMP TABLE _stg_import_place", sql)
         self.assertIn("INSERT INTO place", sql)
         self.assertIn("INSERT INTO historical_record", sql)
+        self.assertIn("INSERT INTO legal_status", sql)
+        self.assertIn("INSERT INTO condition_assessment", sql)
+
+        self.assertEqual(
+            extract_wiki_lang_title("https://en.wikipedia.org/wiki/Kayak%C3%B6y"),
+            ("en", "Kayaköy"),
+        )
 
     def test_wikipedia_summary_and_modern_urbex_modes(self) -> None:
         modern_q = build_overpass_query(country_code="TR", mode="modern", limit=15)

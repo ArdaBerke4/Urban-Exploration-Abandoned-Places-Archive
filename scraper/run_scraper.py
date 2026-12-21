@@ -22,9 +22,10 @@ from typing import List, Optional, Tuple
 from urbex_scraper.jsonld_scraper import PoliteJsonLdScraper
 from urbex_scraper.models import PlaceCandidate
 from urbex_scraper.overpass_client import fetch_overpass_places
-from urbex_scraper.sql_exporter import write_sql_and_json
+from urbex_scraper.sql_exporter import deduplicate_candidates, load_candidates_from_json, write_sql_and_json
 from urbex_scraper.wikidata_client import fetch_wikidata_places
 from urbex_scraper.wikipedia_client import fetch_iconic_wikipedia_places
+from urbex_scraper.wikipedia_enricher import enrich_places_with_wikipedia
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SQL_OUT = REPO_ROOT / "database" / "imported_seed.sql"
@@ -56,9 +57,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument(
         "--source",
-        choices=["all", "osm", "wikidata", "wikipedia", "jsonld", "urbex-tr-eu"],
+        choices=["all", "osm", "wikidata", "wikipedia", "jsonld", "urbex-tr-eu", "mega-archive", "extra-archive"],
         default="all",
-        help="Data source(s) to fetch from (default: all). Use 'urbex-tr-eu' for 100+ modern urbex & ghost villages.",
+        help="Data source(s) to fetch from. Use 'mega-archive' for 1500+ enriched global/TR/EU places.",
+    )
+    parser.add_argument(
+        "--merge-json",
+        type=Path,
+        default=None,
+        help="Optional existing preview JSON to merge with newly fetched places before deduplicating & exporting.",
     )
     parser.add_argument(
         "--osm-mode",
@@ -68,9 +75,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument(
         "--wikidata-category",
-        choices=["all", "ghost_towns", "modern_abandoned"],
+        choices=["all", "ghost_towns", "modern_abandoned", "abandoned_stations", "abandoned_mines", "castle_ruins", "ruins"],
         default="all",
         help="Wikidata category filter (default: all).",
+    )
+    parser.add_argument(
+        "--no-enrich",
+        action="store_true",
+        help="Disable batch Wikipedia extract/photo enrichment.",
     )
     parser.add_argument(
         "--country",
@@ -141,6 +153,95 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     bbox = parse_bbox(args.bbox)
     collected: List[PlaceCandidate] = []
+    if args.merge_json is not None and args.merge_json.exists():
+        existing = load_candidates_from_json(args.merge_json)
+        log.info("Loaded %d existing places from %s for incremental merge.", len(existing), args.merge_json)
+        collected.extend(existing)
+
+    if args.source == "extra-archive":
+        log.info("Running 'extra-archive' preset (fast global ruins, ghost towns, modern abandoned buildings)...")
+        extra_batches = [
+            ("Europe & Mediterranean Ruins", "ruins", ["GR", "IT", "ES", "FR", "DE", "GB", "HR", "BG", "CY", "PT", "AT", "PL"], 550, 0),
+            ("Global Modern Abandoned Buildings", "modern_abandoned", None, 200, 0),
+            ("Global Ruins Batch 2 (US/CA/JP/RU/RO/CZ/BE)", "ruins", ["US", "CA", "JP", "RU", "RO", "CZ", "BE"], 450, 0),
+            ("US & Canada Ghost Towns Page 2", "ghost_towns", ["US", "CA", "AU"], 450, 450),
+            ("Europe Ghost Towns Page 2", "ghost_towns", ["IT", "ES", "FR", "DE", "GB", "PL", "UA", "GR", "RO", "RU"], 350, 200),
+        ]
+        for label, category, codes, lim, off in extra_batches:
+            log.info("Fetching Wikidata [%s] (limit=%d, offset=%d)...", label, lim, off)
+            try:
+                wd_batch = fetch_wikidata_places(
+                    country_code=codes[0] if codes and len(codes) == 1 else None,
+                    country_codes=codes if codes and len(codes) > 1 else None,
+                    category=category,
+                    limit=lim,
+                    offset=off,
+                    timeout=max(args.timeout, 45),
+                )
+                log.info("  -> %d valid places.", len(wd_batch))
+                collected.extend(wd_batch)
+            except Exception as exc:
+                log.warning("Wikidata [%s] failed: %s", label, exc)
+            time.sleep(2.5)
+
+    if args.source == "mega-archive":
+        log.info("Running 'mega-archive' preset (Target: 1500+ rich places across Turkey, Europe & World)...")
+        try:
+            wiki_places = fetch_iconic_wikipedia_places(timeout=min(args.timeout, 20))
+            log.info("  [Wikipedia Iconic] -> %d places.", len(wiki_places))
+            collected.extend(wiki_places)
+        except Exception as exc:
+            log.warning("Wikipedia iconic fetch failed: %s", exc)
+
+        mega_batches = [
+            ("Turkey Ruins & Historic Sites", "ruins", ["TR"], 250, 0),
+            ("Turkey Ghost Towns & Abandoned Villages", "ghost_towns", ["TR"], 100, 0),
+            ("Turkey Abandoned Railway Stations", "abandoned_stations", ["TR"], 100, 0),
+            ("Turkey Castle Ruins", "castle_ruins", ["TR"], 100, 0),
+            ("Global Modern Abandoned Buildings", "modern_abandoned", None, 250, 0),
+            ("Europe & Mediterranean Ghost Towns", "ghost_towns", ["TR", "CY", "GR", "IT", "ES", "PT", "FR", "DE", "AT", "BE", "GB", "PL", "UA", "BG", "HR", "RO", "CZ"], 500, 0),
+            ("Americas / Asia / Oceania Ghost Towns", "ghost_towns", ["US", "CA", "AU", "JP", "RU"], 400, 0),
+            ("Europe & Turkey Abandoned Railway Stations", "abandoned_stations", ["TR", "DE", "GB", "FR", "IT", "ES", "PL", "AT", "BE", "CZ", "UA", "GR"], 450, 0),
+            ("Abandoned Mines (Global)", "abandoned_mines", None, 250, 0),
+            ("Europe & Turkey Castle Ruins", "castle_ruins", ["TR", "DE", "GB", "FR", "IT", "ES", "GR", "AT", "PL", "CZ", "HR"], 350, 0),
+            ("Europe & Mediterranean Ruins", "ruins", ["GR", "IT", "ES", "FR", "DE", "GB", "HR", "BG", "CY", "PT"], 400, 0),
+        ]
+
+        for label, category, codes, lim, off in mega_batches:
+            log.info("Fetching Wikidata [%s] (limit=%d)...", label, lim)
+            try:
+                wd_batch = fetch_wikidata_places(
+                    country_code=codes[0] if codes and len(codes) == 1 else None,
+                    country_codes=codes if codes and len(codes) > 1 else None,
+                    category=category,
+                    limit=lim,
+                    offset=off,
+                    timeout=max(args.timeout, 45),
+                )
+                log.info("  -> %d valid places.", len(wd_batch))
+                collected.extend(wd_batch)
+            except Exception as exc:
+                log.warning("Wikidata [%s] failed: %s", label, exc)
+            time.sleep(0.8)
+
+        # Supplement with modern OSM abandoned structures in Ankara/Istanbul/Izmir
+        for iso, cname, city_name, region_bbox, lim in URBEX_OSM_REGIONS[:3]:
+            log.info("Fetching modern OSM urbex spots in %s...", city_name)
+            try:
+                osm_batch = fetch_overpass_places(
+                    country_code=iso,
+                    country_name=cname,
+                    city=city_name,
+                    bbox=region_bbox,
+                    limit=lim,
+                    timeout=20,
+                    mode="modern",
+                )
+                log.info("  -> %d valid places.", len(osm_batch))
+                collected.extend(osm_batch)
+            except Exception as exc:
+                log.warning("OSM %s skipped: %s", city_name, exc)
+            time.sleep(1.0)
 
     if args.source == "urbex-tr-eu":
         log.info("Running 'urbex-tr-eu' preset (iconic TR/EU ghost villages + Wikidata + modern OSM)...")
@@ -259,7 +360,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             log.info("  %s", msg)
         collected.extend(web_places)
 
-    written = write_sql_and_json(collected, sql_path=args.sql_out, json_path=args.json_out)
+    deduped = deduplicate_candidates(collected)
+    if not args.no_enrich and deduped:
+        log.info("Enriching %d deduplicated places with Wikipedia multi-sentence extracts & photos...", len(deduped))
+        enriched_n = enrich_places_with_wikipedia(deduped, batch_size=40, max_sentences=3, timeout=min(args.timeout, 25))
+        log.info("Wikipedia batch enricher upgraded %d places with full descriptions/photos.", enriched_n)
+
+    written = write_sql_and_json(deduped, sql_path=args.sql_out, json_path=args.json_out)
     log.info("Wrote %d deduplicated places to %s", len(written), args.sql_out)
     if args.json_out:
         log.info("Wrote JSON preview to %s", args.json_out)
