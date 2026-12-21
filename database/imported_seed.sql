@@ -14,11 +14,11 @@ INSERT INTO location (country, city, district) VALUES
     ('Cyprus', 'Famagusta', 'Varosha'),
     ('France', 'Duranus', 'Duranus'),
     ('France', 'Haute-Corse', 'Haute-Corse'),
-    ('France', 'Nohèdes', 'Nohèdes'),
+    ('France', 'Nohedes', 'Nohedes'),
     ('France', 'Nouvelle-Aquitaine', 'Oradour-sur-Glane'),
     ('France', 'Unknown', 'Unknown'),
     ('Germany', 'Berlin', 'Grunewald'),
-    ('Germany', 'Berlin', 'Plänterwald'),
+    ('Germany', 'Berlin', 'Planterwald'),
     ('Germany', 'Brandenburg', 'Beelitz'),
     ('Germany', 'Buhla', 'Buhla'),
     ('Germany', 'Kleinmachnow', 'Kleinmachnow'),
@@ -62,24 +62,24 @@ INSERT INTO location (country, city, district) VALUES
     ('Italy', 'Veneto', 'Venice'),
     ('Japan', 'Nagasaki', 'Nagasaki'),
     ('Norway', 'Svalbard', 'Pyramiden'),
-    ('Spain', 'Acorán', 'Acorán'),
+    ('Spain', 'Acoran', 'Acoran'),
     ('Spain', 'Aragon', 'Belchite'),
     ('Spain', 'Guadarrama', 'Guadarrama'),
     ('Spain', 'Soria', 'Soria'),
     ('Spain', 'Tortosa', 'Tortosa'),
     ('Turkey', 'Ankara', 'Ankara'),
     ('Turkey', 'Ankara', 'Yenimahalle'),
-    ('Turkey', 'Aydın', 'Söke'),
+    ('Turkey', 'Aydin', 'Soke'),
     ('Turkey', 'Bolu', 'Mudurnu'),
     ('Turkey', 'Istanbul', 'Adalar'),
-    ('Turkey', 'Istanbul', 'Beyoğlu'),
+    ('Turkey', 'Istanbul', 'Beyoglu'),
     ('Turkey', 'Istanbul', 'Fatih'),
-    ('Turkey', 'Istanbul', 'Kadıköy'),
+    ('Turkey', 'Istanbul', 'Kadikoy'),
     ('Turkey', 'Konya', 'Kulu'),
-    ('Turkey', 'Muğla', 'Bodrum'),
-    ('Turkey', 'Muğla', 'Fethiye'),
-    ('Turkey', 'İzmir', 'Karaburun'),
-    ('Turkey', 'İzmir', 'Ödemiş'),
+    ('Turkey', 'Mugla', 'Bodrum'),
+    ('Turkey', 'Mugla', 'Fethiye'),
+    ('Turkey', 'Izmir', 'Karaburun'),
+    ('Turkey', 'Izmir', 'Odemis'),
     ('Ukraine', 'Chuhuiv Raion', 'Chuhuiv Raion'),
     ('Ukraine', 'Donetsk', 'Donetsk'),
     ('Ukraine', 'Ivankiv Raion', 'Ivankiv Raion'),
@@ -137,7 +137,7 @@ BEGIN
     SELECT location_id INTO v_location_id
       FROM location
      WHERE country = 'Turkey'
-       AND city = 'Muğla'
+       AND city = 'Mugla'
        AND district = 'Fethiye';
 
     SELECT place_id INTO v_place_id
@@ -200,8 +200,8 @@ BEGIN
     SELECT location_id INTO v_location_id
       FROM location
      WHERE country = 'Turkey'
-       AND city = 'İzmir'
-       AND district = 'Ödemiş';
+       AND city = 'Izmir'
+       AND district = 'Odemis';
 
     SELECT place_id INTO v_place_id
       FROM place
@@ -252,7 +252,7 @@ BEGIN
     SELECT location_id INTO v_location_id
       FROM location
      WHERE country = 'Turkey'
-       AND city = 'Muğla'
+       AND city = 'Mugla'
        AND district = 'Bodrum';
 
     SELECT place_id INTO v_place_id
@@ -304,8 +304,8 @@ BEGIN
     SELECT location_id INTO v_location_id
       FROM location
      WHERE country = 'Turkey'
-       AND city = 'Aydın'
-       AND district = 'Söke';
+       AND city = 'Aydin'
+       AND district = 'Soke';
 
     SELECT place_id INTO v_place_id
       FROM place
@@ -356,7 +356,7 @@ BEGIN
     SELECT location_id INTO v_location_id
       FROM location
      WHERE country = 'Turkey'
-       AND city = 'İzmir'
+       AND city = 'Izmir'
        AND district = 'Karaburun';
 
     SELECT place_id INTO v_place_id
@@ -680,7 +680,7 @@ BEGIN
       FROM location
      WHERE country = 'Turkey'
        AND city = 'Istanbul'
-       AND district = 'Kadıköy';
+       AND district = 'Kadikoy';
 
     SELECT place_id INTO v_place_id
       FROM place
@@ -743,7 +743,7 @@ BEGIN
       FROM location
      WHERE country = 'Turkey'
        AND city = 'Istanbul'
-       AND district = 'Beyoğlu';
+       AND district = 'Beyoglu';
 
     SELECT place_id INTO v_place_id
       FROM place
@@ -1058,7 +1058,7 @@ BEGIN
       FROM location
      WHERE country = 'Germany'
        AND city = 'Berlin'
-       AND district = 'Plänterwald';
+       AND district = 'Planterwald';
 
     SELECT place_id INTO v_place_id
       FROM place
@@ -4348,8 +4348,8 @@ BEGIN
     SELECT location_id INTO v_location_id
       FROM location
      WHERE country = 'France'
-       AND city = 'Nohèdes'
-       AND district = 'Nohèdes';
+       AND city = 'Nohedes'
+       AND district = 'Nohedes';
 
     SELECT place_id INTO v_place_id
       FROM place
@@ -5260,8 +5260,8 @@ BEGIN
     SELECT location_id INTO v_location_id
       FROM location
      WHERE country = 'Spain'
-       AND city = 'Acorán'
-       AND district = 'Acorán';
+       AND city = 'Acoran'
+       AND district = 'Acoran';
 
     SELECT place_id INTO v_place_id
       FROM place
