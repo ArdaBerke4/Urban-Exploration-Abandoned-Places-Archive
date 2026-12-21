@@ -12,3 +12,16 @@ export const SOURCE_TYPES = ['book','article','archive','website','official_docu
 export const MEDIA_TYPES = ['photo','video'];
 export const label = (s) => (s ? s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '—');
 export const today = () => new Date().toISOString().slice(0, 10);
+
+const COUNTRY_CODES = {
+  australia: 'au', austria: 'at', belgium: 'be', 'bosnia and herzegovina': 'ba', brazil: 'br',
+  bulgaria: 'bg', canada: 'ca', china: 'cn', croatia: 'hr', cyprus: 'cy', 'czech republic': 'cz',
+  czechia: 'cz', denmark: 'dk', finland: 'fi', france: 'fr', germany: 'de', greece: 'gr',
+  hungary: 'hu', india: 'in', ireland: 'ie', italy: 'it', japan: 'jp', mexico: 'mx',
+  netherlands: 'nl', norway: 'no', poland: 'pl', portugal: 'pt', romania: 'ro', russia: 'ru',
+  serbia: 'rs', slovakia: 'sk', slovenia: 'si', 'south korea': 'kr', spain: 'es', sweden: 'se',
+  switzerland: 'ch', turkey: 'tr', 'türkiye': 'tr', uk: 'gb', ukraine: 'ua',
+  'united kingdom': 'gb', 'united states': 'us', usa: 'us',
+};
+
+export const countryCode = (name) => COUNTRY_CODES[(name || '').trim().toLowerCase()] || null;

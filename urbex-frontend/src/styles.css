@@ -4,9 +4,13 @@ a { color: #2f5d8c; }
 header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 10px 20px; background: #202a36; color: #fff; }
 header nav { display: flex; gap: 16px; flex: 1; flex-wrap: wrap; }
 header a { color: #cfd8e3; text-decoration: none; } header a.active { color: #fff; font-weight: 600; }
-main { max-width: 1200px; margin: 0 auto; padding: 20px; }
-.card { display: block; background: #fff; border: 1px solid #ddd9cf; border-radius: 8px; padding: 14px; margin-bottom: 14px; color: inherit; text-decoration: none; }
+main { max-width: 1440px; margin: 0 auto; padding: 20px; }
+.card { display: block; background: #fff; border: 1px solid #ddd9cf; border-radius: 10px; padding: 14px; margin-bottom: 14px; color: inherit; text-decoration: none; }
 .card h3 { margin: 0 0 8px; }
+.place-card { transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.place-card:hover { border-color: #b7c6d8; box-shadow: 0 4px 14px rgba(32, 42, 54, 0.08); }
+.card-photo-wrap { margin-bottom: 12px; border-radius: 10px; overflow: hidden; background: #ebe8e0; }
+.card-photo { width: 100%; height: 175px; object-fit: cover; display: block; border-radius: 10px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .discover { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .filters label, .form label { display: flex; flex-direction: column; font-size: 13px; gap: 3px; margin-bottom: 8px; }
@@ -21,7 +25,7 @@ button.danger { background: #a62b2b; } button.link { background: none; color: #2
 button.chip-x { background: none; color: #555; padding: 0 0 0 5px; font-weight: 700; line-height: 1; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; margin-bottom: 8px; }
 .wide { grid-column: 1 / -1; }
-.map { height: 380px; width: 100%; border-radius: 8px; z-index: 0; margin-bottom: 12px; }
+.map { height: 520px; width: 100%; border-radius: 8px; z-index: 0; margin-bottom: 12px; background: #aad3df; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .row.between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .row .map { height: 260px; }
@@ -36,8 +40,19 @@ th { background: #ebe8e0; }
 .badge.critical { background: #c0262d; color: #fff; } .badge.high { background: #f3c4a2; } .badge.medium { background: #f6e3a1; } .badge.low { background: #cde8d4; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
 .tiles strong { display: block; font-size: 30px; }
-.bar { display: grid; grid-template-columns: 140px 1fr 24px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.bar { display: grid; grid-template-columns: 150px 1fr 36px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.bar-label { display: inline-flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar i { background: #eeebe4; height: 10px; border-radius: 5px; } .bar b { display: block; height: 10px; border-radius: 5px; background: #2f5d8c; }
+.flag { display: inline-block; vertical-align: middle; border-radius: 2px; border: 1px solid #ddd9cf; flex-shrink: 0; }
+.flag-fallback { font-size: 15px; line-height: 1; }
+.country-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.country-btn { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid #d2cdc2; border-radius: 8px; background: #fff; color: #20242a; cursor: pointer; font-size: 14px; }
+.country-btn:hover { border-color: #2f5d8c; background: #f7f9fc; }
+.country-btn.on { background: #2f5d8c; color: #fff; border-color: #2f5d8c; }
+.country-count { background: #ebe8e0; color: #20242a; border-radius: 10px; padding: 1px 7px; font-size: 12px; font-weight: 600; }
+.country-btn.on .country-count { background: rgba(255,255,255,0.22); color: #fff; }
+.country-heading { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+button.secondary { background: #e4e0d6; color: #20242a; }
 .narrow { max-width: 420px; margin: 0 auto; }
 .muted { color: #6d7178; font-size: 14px; } .error { color: #a62b2b; } .ok { color: #2d7a48; }
 .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 14px 0; }

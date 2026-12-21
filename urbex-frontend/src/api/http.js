@@ -69,13 +69,12 @@ const searchParams = (f = {}) => clean({
 });
 
 async function allPlaces(params = {}) {
-  const out = [];
-  for (let page = 0; page < 50; page++) {
-    const r = await client.get('/places', { params: { ...params, page, size: 100 } });
-    out.push(...r.items.map(summary));
-    if (page + 1 >= r.totalPages) break;
-  }
-  return out;
+  const first = await client.get('/places', { params: { ...params, page: 0, size: 100 } });
+  const totalPages = Math.min(first.totalPages || 1, 50);
+  if (totalPages <= 1) return first.items.map(summary);
+  const pages = Array.from({ length: totalPages - 1 }, (_, i) => i + 1);
+  const rest = await Promise.all(pages.map((page) => client.get('/places', { params: { ...params, page, size: 100 } })));
+  return [first, ...rest].flatMap((r) => r.items.map(summary));
 }
 
 const hazard = (h) => ({ ...h, place: h.placeName, reporter: h.reportedByUsername, reviewer: h.reviewedByUsername });
@@ -86,6 +85,11 @@ const sourcePayload = (d) => {
   return { source: { sourceType: d.sourceType, title: d.sourceTitle, publisher: nul(d.publisher), sourceUrl: nul(d.sourceUrl) } };
 };
 const count = (list, key) => list.reduce((m, x) => ({ ...m, [x[key] ?? 'none']: (m[x[key] ?? 'none'] || 0) + 1 }), {});
+const coverCache = new Map();
+const pickPhoto = (items) => {
+  const photos = (items || []).filter((m) => m.mediaType === 'photo' && (/^https?:/i.test(m.fileUrl) || m.fileUrl?.startsWith('/api/')));
+  return (photos.find((m) => !/example\.org/i.test(m.fileUrl)) || photos[0])?.fileUrl || null;
+};
 
 export const http = {
   login: ({ username, password }) => auth('/auth/login', { usernameOrEmail: username, password }),
@@ -123,6 +127,18 @@ export const http = {
     return { ...r, items: r.items.map(summary) };
   },
   async tags() { return (await client.get('/tags')).map((t) => t.tagName); },
+  async placeCovers(placeIds = []) {
+    const missing = placeIds.filter((id) => !coverCache.has(id));
+    await Promise.all(missing.map(async (id) => {
+      try {
+        const items = await client.get(`/places/${id}/media`);
+        coverCache.set(id, pickPhoto(items));
+      } catch {
+        coverCache.set(id, null);
+      }
+    }));
+    return Object.fromEntries(placeIds.map((id) => [id, coverCache.get(id) ?? null]));
+  },
   async sources() { return client.get('/sources'); },
   async organizations() { return (await client.get('/organizations')).map((o) => ({ ...o, name: o.organizationName })); },
   async users() { return (await client.get('/users')).map((u) => ({ ...u, roles: [...u.roles] })); },
@@ -220,6 +236,7 @@ export const http = {
     const [s, places] = await Promise.all([client.get('/reports/summary'), allPlaces()]);
     return {
       totals: { places: s.totalActivePlaces, explorations: s.totalExplorations, media: s.totalMediaItems, openHazards: s.totalOpenHazards, activeProjects: s.totalActiveRestorationProjects },
+      byCountry: count(places, 'country'),
       byCity: Object.fromEntries(s.placesPerCity.map((c) => [c.city, c.placeCount])),
       byLegal: count(places, 'legalCategory'), bySeverity: count(places, 'maxSeverity'),
       mostExplored: s.mostExploredPlaces || [],
