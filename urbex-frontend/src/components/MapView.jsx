@@ -69,8 +69,8 @@ export default function MapView({ places = [], center, radiusKm, onPick, fit = t
       maxBounds={WORLD_BOUNDS} maxBoundsViscosity={1.0} worldCopyJump={false}
       preferCanvas className="map">
       <TileLayer noWrap bounds={WORLD_BOUNDS}
-        attribution="&copy; OpenStreetMap contributors"
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        attribution="Tiles &copy; Esri"
+        url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}" />
       <Controller places={places} fit={fit} onPick={onPick} />
       {places.map((p) => (
         <CircleMarker key={p.placeId} center={[p.latitude, p.longitude]} radius={dense ? 6 : 9}

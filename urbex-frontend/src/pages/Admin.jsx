@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { ROLES, label } from '../constants';
 import { RecordForm, Table, useLoad } from '../components/ui';
@@ -11,7 +10,6 @@ export default function Admin() {
   const orgs = useLoad(() => api.organizations(), []);
   const log = useLoad(() => api.queryLog(), []);
   const [actionErr, setActionErr] = useState('');
-  const [importRes, setImportRes] = useState(null);
 
   const toggle = async (u, role) => {
     setActionErr('');
@@ -66,44 +64,6 @@ export default function Admin() {
         { name: 'organizationName', label: 'Name', required: true, maxLength: 150 },
         { name: 'organizationType', label: 'Type', options: ORG_TYPES, required: true },
         { name: 'contactEmail', label: 'Contact e-mail', type: 'email', maxLength: 254 }]} />
-
-      <h2>External data importer</h2>
-      <div className="row">
-        <RecordForm title="Import from Overpass (OSM)" submit="Run Overpass import" resetOnSubmit={false}
-          initial={{ countryCode: 'TR', countryName: 'Turkey', limit: 25, dryRun: true }}
-          onSubmit={async (d) => { setImportRes(await api.importOverpass(d)); }}
-          fields={[
-            { name: 'countryCode', label: 'Country code (ISO-2)', maxLength: 2, pattern: '[A-Za-z]{2}' },
-            { name: 'countryName', label: 'Country name', maxLength: 60 },
-            { name: 'city', label: 'City (optional)', maxLength: 60 },
-            { name: 'limit', label: 'Limit (1-200)', type: 'number', min: 1, max: 200 },
-            { name: 'dryRun', label: 'Dry run (preview only)', type: 'checkbox' },
-          ]} />
-        <RecordForm title="Import from Wikidata" submit="Run Wikidata import" resetOnSubmit={false}
-          initial={{ countryCode: 'TR', countryName: 'Turkey', limit: 25, includeMedia: true, dryRun: true }}
-          onSubmit={async (d) => { setImportRes(await api.importWikidata(d)); }}
-          fields={[
-            { name: 'countryCode', label: 'Country code (ISO-2)', maxLength: 2, pattern: '[A-Za-z]{2}' },
-            { name: 'countryName', label: 'Country name', maxLength: 60 },
-            { name: 'limit', label: 'Limit (1-200)', type: 'number', min: 1, max: 200 },
-            { name: 'includeMedia', label: 'Include Wikimedia images', type: 'checkbox' },
-            { name: 'dryRun', label: 'Dry run (preview only)', type: 'checkbox' },
-          ]} />
-      </div>
-      {importRes && (
-        <section className="card">
-          <h3>Import result ({importRes.provider}{importRes.dryRun ? ' · dry run' : ''})</h3>
-          <p className="muted">
-            Fetched: {importRes.fetchedCount} · Imported: {importRes.importedCount} · Duplicates: {importRes.skippedDuplicateCount} · Invalid: {importRes.skippedInvalidCount}
-          </p>
-          <Table rows={importRes.items || []} empty="No items returned." cols={[
-            ['Name', (x) => (x.placeId ? <Link to={`/places/${x.placeId}`}>{x.name}</Link> : x.name)],
-            ['Location', (x) => [x.city, x.district, x.country].filter(Boolean).join(', ')],
-            ['Status', (x) => label(x.status)],
-            ['External ID', (x) => x.externalId],
-          ]} />
-        </section>
-      )}
 
       <h2>SQL query log</h2>
       <Table rows={log.data || []} empty="No entries yet." cols={[['Time', (q) => q.executedAt], ['SQL', (q) => <code>{q.sqlQuery}</code>]]} />
