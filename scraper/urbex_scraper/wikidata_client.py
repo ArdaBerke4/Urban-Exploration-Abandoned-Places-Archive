@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from datetime import date
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 import requests
 
 from .models import PlaceCandidate, normalize_https_url
 
 DEFAULT_WIKIDATA_URL = "https://query.wikidata.org/sparql"
 DEFAULT_USER_AGENT = (
-    "UrbexArchiveScraper/0.1 (CME3401 Academic Project; "
+    "UrbexArchiveScraper/0.3 (CME3401 Academic Project; "
     "https://github.com/ArdaBerke4/Urban-Exploration-Abandoned-Places-Archive)"
 )
 WKT_POINT_RE = re.compile(r"Point\(\s*([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)\s*\)", re.IGNORECASE)
@@ -26,12 +26,20 @@ COUNTRY_NAMES = {
     "ES": "Spain",
     "GB": "United Kingdom",
     "US": "United States",
+    "CA": "Canada",
+    "AU": "Australia",
     "GR": "Greece",
     "BG": "Bulgaria",
     "PL": "Poland",
     "UA": "Ukraine",
     "HR": "Croatia",
+    "AT": "Austria",
+    "BE": "Belgium",
+    "CZ": "Czech Republic",
+    "RU": "Russia",
     "JP": "Japan",
+    "RO": "Romania",
+    "PT": "Portugal",
 }
 
 COUNTRY_QIDS = {
@@ -43,18 +51,30 @@ COUNTRY_QIDS = {
     "ES": "wd:Q29",
     "GB": "wd:Q145",
     "US": "wd:Q30",
+    "CA": "wd:Q16",
+    "AU": "wd:Q408",
     "GR": "wd:Q41",
     "BG": "wd:Q219",
     "HR": "wd:Q224",
+    "AT": "wd:Q40",
+    "BE": "wd:Q31",
+    "CZ": "wd:Q213",
+    "RU": "wd:Q159",
     "JP": "wd:Q17",
     "PL": "wd:Q36",
     "UA": "wd:Q212",
+    "RO": "wd:Q218",
+    "PT": "wd:Q45",
 }
 
 CATEGORY_QIDS = {
     "all": ("wd:Q106765618", "wd:Q109607", "wd:Q74047"),
     "ghost_towns": ("wd:Q74047",),
     "modern_abandoned": ("wd:Q106765618",),
+    "abandoned_stations": ("wd:Q5547285", "wd:Q1513689"),
+    "abandoned_mines": ("wd:Q10565257",),
+    "castle_ruins": ("wd:Q1513511",),
+    "ruins": ("wd:Q109607",),
 }
 
 
@@ -63,8 +83,9 @@ def build_wikidata_sparql(
     limit: int = 30,
     country_codes: Optional[List[str]] = None,
     category: str = "all",
+    offset: int = 0,
 ) -> str:
-    raw_limit = min(max(1, limit) * 2, 250)
+    raw_limit = min(max(1, limit) + max(20, int(limit * 0.2)), 1200)
     type_qids = " ".join(CATEGORY_QIDS.get(category, CATEGORY_QIDS["all"]))
 
     codes: List[str] = []
@@ -97,9 +118,12 @@ def build_wikidata_sparql(
     else:
         country_clause = "      OPTIONAL { ?item wdt:P17 ?country . }\n"
 
+    offset_clause = f"    OFFSET {int(offset)}\n" if offset > 0 else ""
+
     return (
         "SELECT ?item ?itemLabel ?itemDescription ?coord ?countryLabel "
-        "?adminLabel ?inception ?dissolved ?image ?article ?typeLabel WHERE {\n"
+        "?adminLabel ?inception ?dissolved ?image ?article "
+        "?typeLabel ?heritageLabel ?styleLabel WHERE {\n"
         "  {\n"
         "    SELECT DISTINCT ?item ?type ?coord ?country WHERE {\n"
         f"      VALUES ?type {{ {type_qids} }}\n"
@@ -108,11 +132,14 @@ def build_wikidata_sparql(
         "      ?item wdt:P625 ?coord .\n"
         "    }\n"
         f"    LIMIT {raw_limit}\n"
+        f"{offset_clause}"
         "  }\n"
         "  OPTIONAL { ?item wdt:P131 ?admin . }\n"
         "  OPTIONAL { ?item wdt:P571 ?inception . }\n"
         "  OPTIONAL { ?item wdt:P576 ?dissolved . }\n"
         "  OPTIONAL { ?item wdt:P18 ?image . }\n"
+        "  OPTIONAL { ?item wdt:P1435 ?heritage . }\n"
+        "  OPTIONAL { ?item wdt:P149 ?style . }\n"
         "  OPTIONAL {\n"
         "    ?article schema:about ?item ;\n"
         "             schema:isPartOf <https://en.wikipedia.org/> .\n"
@@ -149,37 +176,72 @@ def _parse_date(raw: Optional[str]) -> Optional[date]:
         return None
 
 
-def _derive_tags(type_label: Optional[str], description: Optional[str]) -> List[str]:
+def _derive_tags_and_condition(
+    type_label: Optional[str],
+    description: Optional[str],
+    category: str,
+) -> Tuple[List[str], str, str]:
     tags = ["abandoned"]
-    combined = f"{type_label or ''} {description or ''}".lower()
+    combined = f"{type_label or ''} {description or ''} {category}".lower()
+
     keyword_map = [
         ("ruin", "ruins"),
         ("ghost town", "ghost_town"),
+        ("ghost_town", "ghost_town"),
+        ("ghost station", "railway_station"),
+        ("railway station", "railway_station"),
+        ("train station", "railway_station"),
+        ("abandoned_stations", "railway_station"),
+        ("metro station", "railway_station"),
+        ("mine", "mine"),
+        ("quarry", "mine"),
         ("factory", "factory"),
         ("mill", "factory"),
+        ("power station", "power_plant"),
+        ("power plant", "power_plant"),
         ("industrial", "industrial_heritage"),
         ("hospital", "hospital"),
         ("sanatorium", "hospital"),
-        ("railway", "railway_station"),
-        ("train station", "railway_station"),
+        ("asylum", "hospital"),
         ("school", "school"),
+        ("college", "school"),
+        ("university", "school"),
         ("castle", "castle"),
         ("fortress", "castle"),
+        ("citadel", "castle"),
         ("mansion", "mansion"),
         ("palace", "mansion"),
+        ("villa", "mansion"),
+        ("hotel", "hotel"),
+        ("resort", "resort"),
         ("military", "military"),
         ("bunker", "military"),
+        ("radar", "military"),
+        ("monastery", "religious_site"),
+        ("church", "religious_site"),
+        ("cathedral", "religious_site"),
+        ("mosque", "religious_site"),
+        ("temple", "religious_site"),
+        ("stadium", "stadium"),
+        ("airport", "airport"),
+        ("village", "abandoned_village"),
     ]
     for needle, tag in keyword_map:
         if needle in combined and tag not in tags:
             tags.append(tag)
-    return tags
+
+    if "ruin" in combined or category in ("ruins", "castle_ruins"):
+        return tags, "ruined", "high"
+    if "ghost" in combined or "mine" in combined or category in ("ghost_towns", "abandoned_mines"):
+        return tags, "poor", "medium"
+    return tags, "fair", "medium"
 
 
 def parse_wikidata_payload(
     payload: dict,
     default_country: str = "Turkey",
     limit: int = 30,
+    category: str = "all",
 ) -> List[PlaceCandidate]:
     bindings = (payload.get("results") or {}).get("bindings") or []
     unique: Dict[str, PlaceCandidate] = {}
@@ -206,15 +268,54 @@ def parse_wikidata_payload(
         lat = float(coord_match.group(2))
 
         country = _binding(row, "countryLabel") or default_country or "Unknown"
-        if country.lower() == "türkiye":
+        if country.lower() in ("türkiye", "republic of turkey"):
             country = "Turkey"
+        if re.fullmatch(r"Q\d+", country):
+            country = default_country or "Unknown"
+
         admin = _binding(row, "adminLabel") or "Unknown"
+        if re.fullmatch(r"Q\d+", admin):
+            admin = "Unknown"
 
-        description = _binding(row, "itemDescription") or f"Abandoned or ruined site cataloged via Wikidata ({qid})."
+        raw_desc = _binding(row, "itemDescription")
+        type_label = _binding(row, "typeLabel")
+        heritage = _binding(row, "heritageLabel")
+        if heritage and re.fullmatch(r"Q\d+", heritage):
+            heritage = None
+        style = _binding(row, "styleLabel")
+        if style and re.fullmatch(r"Q\d+", style):
+            style = None
+        architect = _binding(row, "architectLabel")
+        if architect and re.fullmatch(r"Q\d+", architect):
+            architect = None
+
         inception = _binding(row, "inception")
-        dissolved = _binding(row, "dissolved")
+        dissolved = _binding(row, "dissolved") or _binding(row, "closure")
+        c_year = _parse_year(inception)
+        a_year = _parse_year(dissolved)
 
-        article = normalize_https_url(_binding(row, "article"))
+        desc_parts = []
+        if raw_desc:
+            desc_parts.append(raw_desc[0].upper() + raw_desc[1:] + ("." if not raw_desc.endswith(".") else ""))
+        else:
+            desc_parts.append(f"Abandoned or ruined site ({type_label or category.replace('_', ' ')}) located in {admin}, {country}.")
+        if style:
+            desc_parts.append(f"Architectural style: {style}.")
+        if architect:
+            desc_parts.append(f"Architect: {architect}.")
+        if heritage:
+            desc_parts.append(f"Heritage designation: {heritage}.")
+        if c_year and a_year:
+            desc_parts.append(f"Constructed around {c_year} and abandoned/closed around {a_year}.")
+        elif c_year:
+            desc_parts.append(f"Constructed/established around {c_year}.")
+        elif a_year:
+            desc_parts.append(f"Abandoned/closed around {a_year}.")
+        description = " ".join(desc_parts)
+
+        en_article = normalize_https_url(_binding(row, "article"))
+        tr_article = normalize_https_url(_binding(row, "trArticle"))
+        article = en_article or tr_article
         wikidata_url = f"https://www.wikidata.org/wiki/{qid}"
         source_url = article or wikidata_url
         source_title = f"{'Wikipedia' if article else 'Wikidata'}: {label} ({qid})"
@@ -231,6 +332,9 @@ def parse_wikidata_payload(
             else None
         )
 
+        tags, struct_cond, dmg_lvl = _derive_tags_and_condition(type_label, raw_desc, category)
+        cond_note = f"Baseline structural classification ({struct_cond}) derived from Wikidata category '{type_label or category}'."
+
         candidate = PlaceCandidate(
             external_id=f"wikidata:{qid}",
             name=label,
@@ -240,18 +344,24 @@ def parse_wikidata_payload(
             latitude=lat,
             longitude=lon,
             description=description,
-            construction_year=_parse_year(inception),
-            abandonment_year=_parse_year(dissolved),
-            tags=_derive_tags(_binding(row, "typeLabel"), description),
+            construction_year=c_year,
+            abandonment_year=a_year,
+            tags=tags,
             source_type="website",
             source_title=source_title,
             source_publisher=source_publisher,
             source_url=source_url,
             historical_event_title=f"Cataloged from Wikidata ({qid})",
             historical_event_date=_parse_date(inception),
-            historical_event_details=f"Imported from Wikidata entity {qid}.",
+            historical_event_details=f"Verified Wikidata entity {qid} ({type_label or category}).",
             image_url=image_url,
             image_caption=f"{label} (Wikimedia Commons)" if image_url else None,
+            heritage_designation=heritage,
+            architectural_style=style,
+            architect=architect,
+            structural_condition=struct_cond,
+            damage_level=dmg_lvl,
+            condition_notes=cond_note,
         ).normalized()
         if candidate is not None:
             unique[qid] = candidate
@@ -265,15 +375,17 @@ def fetch_wikidata_places(
     limit: int = 30,
     wikidata_url: str = DEFAULT_WIKIDATA_URL,
     user_agent: str = DEFAULT_USER_AGENT,
-    timeout: int = 30,
+    timeout: int = 45,
     country_codes: Optional[List[str]] = None,
     category: str = "all",
+    offset: int = 0,
 ) -> List[PlaceCandidate]:
     sparql = build_wikidata_sparql(
         country_code=country_code,
         limit=limit,
         country_codes=country_codes,
         category=category,
+        offset=offset,
     )
     resolved_country = (
         country_name
@@ -289,4 +401,9 @@ def fetch_wikidata_places(
         timeout=timeout,
     )
     resp.raise_for_status()
-    return parse_wikidata_payload(resp.json(), default_country=resolved_country, limit=limit)
+    return parse_wikidata_payload(
+        resp.json(),
+        default_country=resolved_country,
+        limit=limit,
+        category=category,
+    )

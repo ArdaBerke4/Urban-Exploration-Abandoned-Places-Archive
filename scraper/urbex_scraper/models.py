@@ -15,6 +15,22 @@ ALLOWED_SOURCE_TYPES = {
     "other",
 }
 
+ALLOWED_STRUCTURAL_CONDITIONS = {
+    "intact",
+    "good",
+    "fair",
+    "poor",
+    "ruined",
+    "demolished",
+}
+
+ALLOWED_DAMAGE_LEVELS = {
+    "low",
+    "medium",
+    "high",
+    "critical",
+}
+
 
 def clean_text(value: Optional[str]) -> Optional[str]:
     if value is None:
@@ -68,9 +84,15 @@ class PlaceCandidate:
     historical_event_details: Optional[str] = None
     image_url: Optional[str] = None
     image_caption: Optional[str] = None
+    heritage_designation: Optional[str] = None
+    architectural_style: Optional[str] = None
+    architect: Optional[str] = None
+    structural_condition: Optional[str] = None
+    damage_level: Optional[str] = None
+    condition_notes: Optional[str] = None
 
     def normalized(self) -> Optional["PlaceCandidate"]:
-        """Enforce database/schema.sql constraints (C-4, C-5, C-6, VARCHAR limits)."""
+        """Enforce database/schema.sql constraints (C-4, C-5, C-6, C-9, VARCHAR limits)."""
         name = truncate(self.name, 150)
         country = truncate(self.country or "Unknown", 60)
         city = truncate(self.city or "Unknown", 60)
@@ -112,6 +134,21 @@ class PlaceCandidate:
         if not norm_tags:
             norm_tags = ["abandoned"]
 
+        struct_cond = (
+            self.structural_condition.lower()
+            if self.structural_condition and self.structural_condition.lower() in ALLOWED_STRUCTURAL_CONDITIONS
+            else None
+        )
+        dmg_lvl = (
+            self.damage_level.lower()
+            if self.damage_level and self.damage_level.lower() in ALLOWED_DAMAGE_LEVELS
+            else None
+        )
+        if struct_cond and not dmg_lvl:
+            dmg_lvl = "high" if struct_cond in ("ruined", "demolished") else "medium"
+        if dmg_lvl and not struct_cond:
+            struct_cond = "ruined" if dmg_lvl in ("high", "critical") else "poor"
+
         return PlaceCandidate(
             external_id=clean_text(self.external_id) or f"ext:{name.lower()}",
             name=name,
@@ -133,4 +170,10 @@ class PlaceCandidate:
             historical_event_details=clean_text(self.historical_event_details),
             image_url=normalize_https_url(self.image_url, 500),
             image_caption=truncate(self.image_caption, 300),
+            heritage_designation=truncate(self.heritage_designation, 150),
+            architectural_style=truncate(self.architectural_style, 100),
+            architect=truncate(self.architect, 100),
+            structural_condition=struct_cond,
+            damage_level=dmg_lvl,
+            condition_notes=clean_text(self.condition_notes),
         )

@@ -76,9 +76,9 @@ The complete DDL script (`database/schema.sql`) was executed and verified agains
 ├── database/
 │   ├── schema.sql                                   # Complete PostgreSQL 18 DDL (19 tables, triggers, views, indexes, seed roles)
 │   ├── seed_data.sql                                # Base demo users, roles, organizations & sample records
-│   └── imported_seed.sql                            # Idempotent seed SQL with 111 real places (OSM, Wikidata, Wikipedia/Wikimedia)
+│   └── imported_seed.sql                            # Idempotent bulk seed SQL with 1,974 real enriched places (OSM, Wikidata, Wikipedia/Wikimedia)
 ├── scraper/                                         # Modular Python open-data & robots.txt-compliant JSON-LD scraper
-│   ├── run_scraper.py                               # CLI runner (--source urbex-tr-eu / osm / wikidata / wikipedia / jsonld)
+│   ├── run_scraper.py                               # CLI runner (--source mega-archive / extra-archive / urbex-tr-eu / osm / wikidata / jsonld)
 │   ├── urbex_scraper/                               # Overpass, Wikidata, Wikipedia, JSON-LD & PostgreSQL SQL exporter modules
 │   ├── tests/                                       # Unit test suite
 │   └── README.md                                    # Scraper usage & options
@@ -96,7 +96,7 @@ The complete DDL script (`database/schema.sql`) was executed and verified agains
 
 ## Quick Start (PostgreSQL, Backend & Seed Data)
 
-### 1. Create the PostgreSQL 18 Database & Load Seed Data (114 Places)
+### 1. Create the PostgreSQL 18 Database & Load Seed Data (1,977+ Places)
 
 ```sql
 CREATE DATABASE urbex_archive;
