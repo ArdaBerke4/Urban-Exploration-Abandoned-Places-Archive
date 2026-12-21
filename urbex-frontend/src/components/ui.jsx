@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { label } from '../constants';
+import { countryCode, label } from '../constants';
+
+export function CountryFlag({ country }) {
+  const code = countryCode(country);
+  if (!code) return <span className="flag-fallback" aria-hidden="true">🌍</span>;
+  return (
+    <img className="flag" src={`https://flagcdn.com/24x18/${code}.png`}
+      srcSet={`https://flagcdn.com/48x36/${code}.png 2x`} width="20" height="15" alt=""
+      onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+  );
+}
 
 export function useLoad(fn, deps) {
   const [state, set] = useState({ data: null, error: '' });

@@ -1,18 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { countryCode, label } from '../constants';
-import { Badge, Table, useLoad } from '../components/ui';
-
-function CountryFlag({ country }) {
-  const code = countryCode(country);
-  if (!code) return <span className="flag-fallback" aria-hidden="true">🌍</span>;
-  return (
-    <img className="flag" src={`https://flagcdn.com/24x18/${code}.png`}
-      srcSet={`https://flagcdn.com/48x36/${code}.png 2x`} width="20" height="15" alt=""
-      onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-  );
-}
+import { label } from '../constants';
+import { Badge, CountryFlag, Table, useLoad } from '../components/ui';
 
 function Bars({ title, data, showFlag = false }) {
   const entries = Object.entries(data || {}).sort((a, b) => b[1] - a[1]);

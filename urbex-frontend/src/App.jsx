@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth';
 import { isMock } from './api';
 import Discover from './pages/Discover';
@@ -15,6 +15,7 @@ const RESTORATION_MANAGERS = ['Organization Representative', 'Administrator'];
 
 export default function App() {
   const { user, signOut, hasRole } = useAuth();
+  const nav = useNavigate();
   const guard = (roles, el) => (hasRole(...roles) ? el : <Navigate to="/login" replace />);
   return (
     <>
@@ -46,6 +47,10 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <button type="button" className="fab-discover"
+        onClick={() => { nav('/'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+        ← Discover more
+      </button>
     </>
   );
 }
