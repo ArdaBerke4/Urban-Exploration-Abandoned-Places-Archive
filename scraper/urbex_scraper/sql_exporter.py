@@ -63,6 +63,8 @@ def generate_seed_sql(
     default_uploader_username: str = "admin_demo",
     default_researcher_username: str = "researcher_demo",
     include_showcase_workflows: bool = True,
+    wrap_transaction: bool = True,
+    include_demo_users: bool = False,
 ) -> str:
     """Generate fast, set-based, idempotent PostgreSQL 18 SQL compatible with database/schema.sql."""
     items = deduplicate_candidates(candidates)
@@ -74,15 +76,47 @@ def generate_seed_sql(
         "--  Auto-Generated PostgreSQL Seed Data (Bulk Set-Based / Idempotent)",
         f"--  Generated at : {now_iso}",
         f"--  Total places : {len(items)}",
-        "--  Usage        : psql -U postgres -d urbex_archive -f database/imported_seed.sql",
+        "--  Usage        : Applied automatically by Flyway (R__seed_archive_data.sql)",
+        "--                 or manually via psql -U postgres -d urbex_archive -f database/imported_seed.sql",
         "-- =====================================================================",
         "",
-        "BEGIN;",
-        "",
     ]
+    if wrap_transaction:
+        lines.extend(["BEGIN;", ""])
+
+    if include_demo_users:
+        lines.extend(
+            [
+                "-- 0. Base Demo Organizations & Users (Idempotent; password: UrbexDemo123!)",
+                "INSERT INTO organization (organization_name, organization_type, contact_email) VALUES",
+                "    ('Izmir Industrial Heritage Foundation', 'foundation', 'info@izmirheritage.org'),",
+                "    ('Aegean Preservation Collective',       'ngo',        'contact@aegeanpreserve.org')",
+                "ON CONFLICT (organization_name) DO NOTHING;",
+                "",
+                "INSERT INTO users (organization_id, username, email, password_hash) VALUES",
+                "    (NULL, 'admin_demo',      'admin@urbexarchive.local',      '$2a$12$8n7W4qN7V0hB8r0J4kF5vO4c0r9W9S8Y5K8Z2Q1J5x3X7y6W9K2aK'),",
+                "    (NULL, 'moderator_demo',  'moderator@urbexarchive.local',  '$2a$12$8n7W4qN7V0hB8r0J4kF5vO4c0r9W9S8Y5K8Z2Q1J5x3X7y6W9K2aK'),",
+                "    (NULL, 'researcher_demo', 'researcher@urbexarchive.local', '$2a$12$8n7W4qN7V0hB8r0J4kF5vO4c0r9W9S8Y5K8Z2Q1J5x3X7y6W9K2aK'),",
+                "    (NULL, 'explorer_demo',   'explorer@urbexarchive.local',   '$2a$12$8n7W4qN7V0hB8r0J4kF5vO4c0r9W9S8Y5K8Z2Q1J5x3X7y6W9K2aK'),",
+                "    ((SELECT organization_id FROM organization WHERE organization_name = 'Izmir Industrial Heritage Foundation'),",
+                "          'orgrep_demo',      'orgrep@urbexarchive.local',     '$2a$12$8n7W4qN7V0hB8r0J4kF5vO4c0r9W9S8Y5K8Z2Q1J5x3X7y6W9K2aK')",
+                "ON CONFLICT (username) DO NOTHING;",
+                "",
+                "INSERT INTO user_role (user_id, role_id)",
+                "SELECT u.user_id, r.role_id FROM users u, role r",
+                " WHERE (u.username = 'admin_demo'      AND r.role_name IN ('Administrator', 'Explorer'))",
+                "    OR (u.username = 'moderator_demo'  AND r.role_name IN ('Moderator', 'Explorer'))",
+                "    OR (u.username = 'researcher_demo' AND r.role_name IN ('Researcher', 'Explorer'))",
+                "    OR (u.username = 'explorer_demo'   AND r.role_name = 'Explorer')",
+                "    OR (u.username = 'orgrep_demo'     AND r.role_name IN ('Organization Representative', 'Explorer'))",
+                "ON CONFLICT (user_id, role_id) DO NOTHING;",
+                "",
+            ]
+        )
 
     if not items:
-        lines.extend(["COMMIT;", ""])
+        if wrap_transaction:
+            lines.extend(["COMMIT;", ""])
         return "\n".join(lines)
 
     # 1. Reference Locations
@@ -312,7 +346,8 @@ def generate_seed_sql(
     if include_showcase_workflows:
         lines.extend(_build_showcase_workflow_sql())
 
-    lines.extend(["COMMIT;", ""])
+    if wrap_transaction:
+        lines.extend(["COMMIT;", ""])
     return "\n".join(lines)
 
 
@@ -639,10 +674,18 @@ def write_sql_and_json(
     candidates: Iterable[PlaceCandidate],
     sql_path: Path,
     json_path: Optional[Path] = None,
+    flyway_sql_path: Optional[Path] = None,
 ) -> List[PlaceCandidate]:
     deduped = deduplicate_candidates(candidates)
     sql_path.parent.mkdir(parents=True, exist_ok=True)
     sql_path.write_text(generate_seed_sql(deduped), encoding="utf-8")
+
+    if flyway_sql_path is not None:
+        flyway_sql_path.parent.mkdir(parents=True, exist_ok=True)
+        flyway_sql_path.write_text(
+            generate_seed_sql(deduped, wrap_transaction=False, include_demo_users=True),
+            encoding="utf-8",
+        )
 
     if json_path is not None:
         json_path.parent.mkdir(parents=True, exist_ok=True)

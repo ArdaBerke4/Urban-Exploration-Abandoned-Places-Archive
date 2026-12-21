@@ -29,6 +29,7 @@ from urbex_scraper.wikipedia_enricher import enrich_places_with_wikipedia
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SQL_OUT = REPO_ROOT / "database" / "imported_seed.sql"
+DEFAULT_FLYWAY_SQL_OUT = REPO_ROOT / "backend" / "src" / "main" / "resources" / "db" / "migration" / "R__seed_archive_data.sql"
 
 URBEX_OSM_REGIONS = [
     ("TR", "Turkey", "Istanbul", (40.82, 28.60, 41.22, 29.38), 25),
@@ -366,7 +367,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         enriched_n = enrich_places_with_wikipedia(deduped, batch_size=40, max_sentences=3, timeout=min(args.timeout, 25))
         log.info("Wikipedia batch enricher upgraded %d places with full descriptions/photos.", enriched_n)
 
-    written = write_sql_and_json(deduped, sql_path=args.sql_out, json_path=args.json_out)
+    written = write_sql_and_json(
+        deduped,
+        sql_path=args.sql_out,
+        json_path=args.json_out,
+        flyway_sql_path=DEFAULT_FLYWAY_SQL_OUT if args.sql_out == DEFAULT_SQL_OUT else None,
+    )
     log.info("Wrote %d deduplicated places to %s", len(written), args.sql_out)
     if args.json_out:
         log.info("Wrote JSON preview to %s", args.json_out)

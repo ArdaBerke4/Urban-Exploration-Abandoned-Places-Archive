@@ -1,9 +1,10 @@
 -- =====================================================================
 --  Urban Exploration & Abandoned Places Archive
 --  Auto-Generated PostgreSQL Seed Data (Bulk Set-Based / Idempotent)
---  Generated at : 2026-12-21 18:09:13 UTC
+--  Generated at : 2026-12-21 18:33:23 UTC
 --  Total places : 1974
---  Usage        : psql -U postgres -d urbex_archive -f database/imported_seed.sql
+--  Usage        : Applied automatically by Flyway (R__seed_archive_data.sql)
+--                 or manually via psql -U postgres -d urbex_archive -f database/imported_seed.sql
 -- =====================================================================
 
 BEGIN;

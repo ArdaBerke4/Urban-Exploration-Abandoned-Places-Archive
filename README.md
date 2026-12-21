@@ -70,7 +70,7 @@ The complete DDL script (`database/schema.sql`) was executed and verified agains
 .
 ├── backend/                                         # Java 21 + Spring Boot 3 REST API (JWT, RBAC, Flyway, Open Data Importer)
 │   ├── src/main/java/com/urbexarchive/              # Controllers, services, repositories, security, Overpass/Wikidata clients
-│   ├── src/main/resources/db/migration/             # Flyway migrations (V1 schema, V2 Haversine proximity function)
+│   ├── src/main/resources/db/migration/             # Flyway migrations (V1 schema, V2 proximity, V3 normalize, R__ auto-seed)
 │   ├── .env.example                                 # Environment variable template (DB, JWT, CORS)
 │   └── README.md                                    # Backend setup, security highlights & admin importer docs
 ├── database/
@@ -94,31 +94,47 @@ The complete DDL script (`database/schema.sql`) was executed and verified agains
 
 ---
 
-## Quick Start (PostgreSQL, Backend & Seed Data)
+## Quick Start (PostgreSQL, Backend & Automatic Seed Data)
 
-### 1. Create the PostgreSQL 18 Database & Load Seed Data (1,977+ Places)
+### 1. Create the Empty PostgreSQL 18 Database
 
 ```sql
 CREATE DATABASE urbex_archive;
 ```
 
+### 2. Configure & Run the Spring Boot Backend (Automatic Schema + Seed Load)
+
+1. Copy `backend/.env.example` to `backend/.env` and set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` (at least 32 characters).
+2. Start the API server:
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run   # Windows PowerShell: .\mvnw.cmd spring-boot:run
+   ```
+   **No manual `psql` commands are required:** on startup, Flyway automatically executes `V1__init_schema.sql`, `V2__proximity_function.sql`, `V3__normalize_locations.sql`, and the idempotent repeatable migration **`R__seed_archive_data.sql`** (skipping it on subsequent restarts unless the dataset changes).
+3. Verify the API at `http://localhost:8080/api/places` and `http://localhost:8080/api/reports/summary`.
+
+*(Demo accounts auto-seeded with password `UrbexDemo123!`: `admin_demo`, `moderator_demo`, `researcher_demo`, `explorer_demo`, `orgrep_demo`.)*
+
+*(Optional manual CLI load if working with `psql` directly outside Spring Boot:)*
 ```bash
 psql -U postgres -d urbex_archive -f database/schema.sql
 psql -U postgres -d urbex_archive -f database/seed_data.sql
 psql -U postgres -d urbex_archive -f database/imported_seed.sql
 ```
 
-*(Demo accounts created by `seed_data.sql`: `admin_demo`, `moderator_demo`, `researcher_demo`, `explorer_demo`, `orgrep_demo` — password: `UrbexDemo123!`.)*
+### Seed Dataset Overview (All UI Tabs Pre-Populated)
 
-### 2. Configure & Run the Spring Boot Backend
+The auto-seeded dataset (`R__seed_archive_data.sql` / `database/imported_seed.sql`) populates **1,974+ real abandoned & ruined places** sourced from Wikidata, Wikipedia/Wikimedia Commons, and OpenStreetMap (including 250+ locations across Turkey alongside Europe and global sites) with **100% coverage** across every detail tab:
 
-1. Copy `backend/.env.example` to `backend/.env` and set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` (at least 32 characters).
-2. Start the API server (Flyway automatically applies `V2__proximity_function.sql`):
-   ```bash
-   cd backend
-   ./mvnw spring-boot:run   # Windows PowerShell: .\mvnw.cmd spring-boot:run
-   ```
-3. Verify the API at `http://localhost:8080/api/places` and `http://localhost:8080/api/reports/summary`.
+| UI Tab | Database Table(s) | Coverage | Highlights |
+|---|---|---:|---|
+| **History** | `historical_record` + `source` | **100%** | Verifiable Wikipedia/Wikidata/OSM sources, catalog & abandonment milestones (C-14) |
+| **Legal status** | `legal_status` | **100%** | Source-backed classifications (`protected_heritage`, `restricted_military`, `private_property`, `public_property`, `under_restoration`, `scheduled_for_demolition`) |
+| **Hazards** | `hazard_report` | **100%** | Category-matched hazards (`structural`, `asbestos`, `chemical`, `fall`, `flooding`, `security`, `electrical`, `animal`) across `open`, `under_review`, `confirmed`, and `resolved` states (C-10) |
+| **Condition** | `condition_assessment` | **100%** | Baseline structural assessments (`ruined`/`poor`/`fair`) plus 2-year longitudinal history on ~1/3 of sites (C-16) |
+| **Explorations** | `exploration` + `exploration_participant` | **100%** | Field visit logs with auto-enrolled leaders (`C-7` trigger) and team participants |
+| **Restoration** | `restoration_project` + `restoration_activity` | **100%** | Active, planned, and completed (`C-12`) conservation projects with survey/repair activities across 6 organizations |
+| **Media** | `media` | **~65% (1,298+)** | Real Wikimedia Commons / Wikipedia photographs (no placeholder or broken URLs) |
 
 ### 3. Open Data Import (Admin API & Python Scraper)
 - **Spring Boot Admin Endpoints (`ROLE_ADMINISTRATOR`):**
