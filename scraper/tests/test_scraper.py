@@ -204,7 +204,8 @@ class ScraperTests(unittest.TestCase):
         place = parse_wikipedia_summary(payload, spec)
         self.assertIsNotNone(place)
         assert place is not None
-        self.assertEqual(place.city, "İzmir")
+        self.assertEqual(place.city, "Izmir")
+        self.assertEqual(place.district, "Odemis")
         self.assertIn("folklore", place.tags)
         self.assertIn("Cinli köy", place.description or "")
         self.assertEqual(place.image_url, "https://upload.wikimedia.org/wikipedia/commons/lubbey.jpg")

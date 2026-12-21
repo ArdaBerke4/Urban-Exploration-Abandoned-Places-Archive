@@ -1,6 +1,7 @@
 package com.urbexarchive.repository;
 
 import com.urbexarchive.dto.LocationTagDtos;
+import com.urbexarchive.util.LocationNormalizer;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -27,11 +28,11 @@ public class LocationTagRepository {
         MapSqlParameterSource params = new MapSqlParameterSource();
         if (country != null && !country.isBlank()) {
             sql.append(" AND lower(country) = lower(:country)");
-            params.addValue("country", country.trim());
+            params.addValue("country", LocationNormalizer.normalize(country));
         }
         if (city != null && !city.isBlank()) {
             sql.append(" AND lower(city) = lower(:city)");
-            params.addValue("city", city.trim());
+            params.addValue("city", LocationNormalizer.normalize(city));
         }
         sql.append(" ORDER BY country, city, district");
 
@@ -58,14 +59,16 @@ public class LocationTagRepository {
     }
 
     public Integer findOrCreateLocation(String country, String city, String district) {
-        String c = country.trim();
-        String ci = city.trim();
-        String d = district.trim();
+        String c = LocationNormalizer.normalize(country);
+        String ci = LocationNormalizer.normalize(city);
+        String d = LocationNormalizer.normalize(district);
 
         List<Integer> existing = jdbc.query(
                 """
                 SELECT location_id FROM location
-                 WHERE country = :country AND city = :city AND district = :district
+                 WHERE lower(country) = lower(:country)
+                   AND lower(city) = lower(:city)
+                   AND lower(district) = lower(:district)
                 """,
                 Map.of("country", c, "city", ci, "district", d),
                 (rs, rowNum) -> rs.getInt("location_id")

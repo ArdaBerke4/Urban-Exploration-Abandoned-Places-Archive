@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date
 import re
 from typing import List, Optional
+import unicodedata
 
 ALLOWED_SOURCE_TYPES = {
     "book",
@@ -44,6 +45,18 @@ def truncate(value: Optional[str], max_len: int) -> Optional[str]:
     if cleaned is None:
         return None
     return cleaned if len(cleaned) <= max_len else cleaned[:max_len].rstrip()
+
+
+def normalize_location_name(value: Optional[str], max_len: int = 60) -> Optional[str]:
+    """Fold Turkish/European diacritics to canonical ASCII so Izmir/İzmir never split."""
+    cleaned = clean_text(value)
+    if cleaned is None:
+        return None
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    cleaned = cleaned.replace("\u0130", "I").replace("\u0131", "i")
+    decomposed = unicodedata.normalize("NFKD", cleaned)
+    folded = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return folded if len(folded) <= max_len else folded[:max_len].rstrip()
 
 
 def normalize_tag(raw: str) -> str:
@@ -94,9 +107,9 @@ class PlaceCandidate:
     def normalized(self) -> Optional["PlaceCandidate"]:
         """Enforce database/schema.sql constraints (C-4, C-5, C-6, C-9, VARCHAR limits)."""
         name = truncate(self.name, 150)
-        country = truncate(self.country or "Unknown", 60)
-        city = truncate(self.city or "Unknown", 60)
-        district = truncate(self.district or city or "Unknown", 60)
+        country = normalize_location_name(self.country or "Unknown", 60)
+        city = normalize_location_name(self.city or "Unknown", 60)
+        district = normalize_location_name(self.district or city or "Unknown", 60)
         if not name or not country or not city or not district:
             return None
 

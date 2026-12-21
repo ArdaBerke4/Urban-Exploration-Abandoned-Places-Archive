@@ -1,5 +1,6 @@
 package com.urbexarchive.repository;
 
+import com.urbexarchive.util.LocationNormalizer;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -305,11 +306,11 @@ public class PlaceRepository {
         }
         if (f.country() != null && !f.country().isBlank()) {
             where.append(" AND lower(vps.country) = lower(:country)");
-            params.addValue("country", f.country().trim());
+            params.addValue("country", LocationNormalizer.normalize(f.country()));
         }
         if (f.city() != null && !f.city().isBlank()) {
             where.append(" AND lower(vps.city) = lower(:city)");
-            params.addValue("city", f.city().trim());
+            params.addValue("city", LocationNormalizer.normalize(f.city()));
         }
         if (f.tag() != null && !f.tag().isBlank()) {
             where.append("""
