@@ -44,7 +44,8 @@ The finalized PostgreSQL 18 schema in [`database/schema.sql`](database/schema.sq
 | **Junction Tables (M:N)** | 3 | `user_role`, `place_tag`, `exploration_participant` |
 | **Dependent Tables** | 8 | `exploration`, `condition_assessment`, `media`, `historical_record`, `hazard_report`, `legal_status`, `restoration_project`, `restoration_activity` |
 | **System Audit Table** | 1 | `query_log` (`log_id`, `sql_query`, `executed_at`) |
-| **PL/pgSQL Triggers** | 2 | `trg_exploration_leader_participant` (auto-inserts leader as participant), `trg_exploration_participant_keep_leader` (blocks removal of active leader — C-7) |
+| **PL/pgSQL Triggers** | 3 | `trg_exploration_leader_participant` (auto-inserts leader as participant), `trg_exploration_participant_keep_leader` (blocks removal of active leader — C-7), `trg_hazard_report_review_stamp` (auto-stamps `reviewed_at` on moderator review — C-10) |
+| **SQL Functions & Stored Procedures** | 4 | `fn_places_within_radius` (Haversine proximity search — FR-26), `sp_record_exploration` (T3), `sp_review_hazard_report` (T7 / C-10), `sp_complete_restoration_project` (C-12) |
 | **Analytical Views** | 3 | `v_place_current_legal_status`, `v_place_open_hazards`, `v_place_summary` |
 | **Performance Indexes** | 27 | Foreign-key B-tree indexes, functional `lower(name)`, `(latitude, longitude)`, `(construction_year, abandonment_year)`, `city`, `report_status`, and `executed_at` |
 
@@ -70,13 +71,18 @@ The complete DDL script (`database/schema.sql`) was executed and verified agains
 .
 ├── backend/                                         # Java 21 + Spring Boot 3 REST API (JWT, RBAC, Flyway, Open Data Importer)
 │   ├── src/main/java/com/urbexarchive/              # Controllers, services, repositories, security, Overpass/Wikidata clients
-│   ├── src/main/resources/db/migration/             # Flyway migrations (V1 schema, V2 proximity, V3 normalize, R__ auto-seed)
+│   ├── src/main/resources/db/migration/             # Flyway migrations (V1 schema, V2 proximity, V3 normalize, V4 procedures/trigger, R__ auto-seed)
 │   ├── .env.example                                 # Environment variable template (DB, JWT, CORS)
 │   └── README.md                                    # Backend setup, security highlights & admin importer docs
+├── urbex-frontend/                                  # React 18 + Vite + Leaflet interactive map, filters, moderation, restoration & admin UI
+│   ├── src/                                         # Pages (Discover, PlaceDetail, PlaceNew, Moderation, Restoration, Reports, Admin, Login)
+│   ├── run.bat                                      # One-click Windows dev launcher
+│   └── README.md                                    # Frontend setup & architecture notes
 ├── database/
 │   ├── schema.sql                                   # Complete PostgreSQL 18 DDL (19 tables, triggers, views, indexes, seed roles)
 │   ├── seed_data.sql                                # Base demo users, roles, organizations & sample records
-│   └── imported_seed.sql                            # Idempotent bulk seed SQL with 3,528 real enriched places across 6 continents (OSM, Wikidata, Wikipedia)
+│   ├── imported_seed.sql                            # Idempotent bulk seed SQL with 3,528 real enriched places across 6 continents (OSM, Wikidata, Wikipedia)
+│   └── report_tests.sql                             # Non-destructive Phase III SQL verification suite (DB-1 through DB-12)
 ├── scraper/                                         # Modular Python open-data & robots.txt-compliant JSON-LD scraper
 │   ├── run_scraper.py                               # CLI runner (--source balance-continents / mega-archive / urbex-tr-eu / osm / wikidata / jsonld)
 │   ├── urbex_scraper/                               # Overpass, Wikidata, Wikipedia, JSON-LD & PostgreSQL SQL exporter modules
@@ -110,8 +116,25 @@ CREATE DATABASE urbex_archive;
    cd backend
    ./mvnw spring-boot:run   # Windows PowerShell: .\mvnw.cmd spring-boot:run
    ```
-   **No manual `psql` commands are required:** on startup, Flyway automatically executes `V1__init_schema.sql`, `V2__proximity_function.sql`, `V3__normalize_locations.sql`, and the idempotent repeatable migration **`R__seed_archive_data.sql`** (skipping it on subsequent restarts unless the dataset changes).
+   **No manual `psql` commands are required:** on startup, Flyway automatically executes `V1__init_schema.sql`, `V2__proximity_function.sql`, `V3__normalize_locations.sql`, `V4__stored_procedures_and_review_trigger.sql`, and the idempotent repeatable migration **`R__seed_archive_data.sql`** (skipping it on subsequent restarts unless the dataset changes).
 3. Verify the API at `http://localhost:8080/api/places` and `http://localhost:8080/api/reports/summary`.
+
+### 3. Run the React + Leaflet Frontend
+
+```bash
+cd urbex-frontend
+npm install
+npm run dev   # or double-click run.bat on Windows
+```
+Open `http://localhost:5173` (Vite proxies `/api` requests to `http://localhost:8080`).
+
+### 4. Verify Database Objects & Automated Tests
+- **Phase III SQL Verification (DB-1 to DB-12 — triggers, views, cascades, stored procedures, proximity):**
+  ```bash
+  psql -v ON_ERROR_STOP=1 -U postgres -d urbex_archive -f database/report_tests.sql
+  ```
+- **Backend JUnit 5 tests (`13` cases):** `cd backend && ./mvnw test`
+- **Python scraper unit tests (`6` cases):** `python -m unittest discover -s scraper/tests -v`
 
 *(Demo accounts auto-seeded with password `UrbexDemo123!`: `admin_demo`, `moderator_demo`, `researcher_demo`, `explorer_demo`, `orgrep_demo`.)*
 
@@ -136,7 +159,7 @@ The auto-seeded dataset (`R__seed_archive_data.sql` / `database/imported_seed.sq
 | **Restoration** | `restoration_project` + `restoration_activity` | **100%** | Active, planned, and completed (`C-12`) conservation projects with survey/repair activities across 6 organizations |
 | **Media** | `media` | **~68% (2,421+)** | Real Wikimedia Commons / Wikipedia photographs (no placeholder or broken URLs) |
 
-### 3. Open Data Import (Admin API & Python Scraper)
+### 5. Open Data Import (Admin API & Python Scraper)
 - **Spring Boot Admin Endpoints (`ROLE_ADMINISTRATOR`):**
   - `POST /api/admin/import/overpass` — import places from the OpenStreetMap Overpass API (`countryCode`/`city` or bounding box, with `dryRun` preview).
   - `POST /api/admin/import/wikidata` — import places, dates, Wikipedia sources, and Wikimedia Commons photos via Wikidata SPARQL.

@@ -1,6 +1,6 @@
 # Urban Exploration & Abandoned Places Archive — Backend (Spring Boot 3)
 
-Java 21 + Spring Boot 3 REST API implementing the Phase 2 relational schema (`PostgreSQL 18`), stateless JWT authentication, role-based `@PreAuthorize` guards, atomic `@Transactional` workflows (`T1`–`T10`), Flyway migrations (`V1`, `V2`), and automatic JDBC SQL query logging (`query_log`).
+Java 21 + Spring Boot 3 REST API implementing the Phase 2/3 relational schema (`PostgreSQL 18`), stateless JWT authentication, role-based `@PreAuthorize` guards, atomic `@Transactional` workflows (`T1`–`T10`), Flyway migrations (`V1`–`V4` + repeatable `R__seed_archive_data.sql`), and automatic JDBC SQL query logging (`query_log`).
 
 ## Prerequisites
 - **Java 21** (or newer JDK with `--release 21`)
@@ -15,11 +15,14 @@ Java 21 + Spring Boot 3 REST API implementing the Phase 2 relational schema (`Po
    - `DB_URL` (default: `jdbc:postgresql://localhost:5432/urbex_archive`)
    - `DB_USERNAME`, `DB_PASSWORD`
    - `JWT_SECRET` (at least 32 characters)
-3. Run the application (Flyway automatically applies `V1__init_schema.sql` and `V2__proximity_function.sql`):
+3. Run the application (Flyway automatically applies `V1__init_schema.sql`, `V2__proximity_function.sql`, `V3__normalize_locations.sql`, `V4__stored_procedures_and_review_trigger.sql`, and the repeatable `R__seed_archive_data.sql` seed):
    ```bash
    ./mvnw spring-boot:run
    ```
-4. (Optional) Load sample demo data from `../database/seed_data.sql`.
+4. (Optional) Run the non-destructive Phase III SQL verification script (`DB-1`–`DB-12`):
+   ```bash
+   psql -v ON_ERROR_STOP=1 -U postgres -d urbex_archive -f ../database/report_tests.sql
+   ```
 
 ## Security Highlights
 - **Stateless JWT** (`HS256`, startup secret-length validation `>= 256 bits`, `jti`-based logout denylist).
